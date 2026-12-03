@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""显式范围的布局/命名与默认 Doxygen 存在性检查。退出码 0/1/2/3 = PASS/违规/配置/缺工具。"""
+"""显式范围的布局/命名与默认 Doxygen 检查（块存在 + @brief/@param/@return 标签）。退出码 0/1/2/3 = PASS/违规/配置/缺工具。"""
 
 import argparse
 import json
@@ -104,27 +104,95 @@ def ast_args(args):
     return result + ["-fsyntax-only", "-Xclang", "-ast-dump=json"]
 
 
+def comment_tags(full_comment):
+    """返回 (有 @brief, @param 名称集合, 有 @return)。@short 等同 @brief，@returns/@retval 等同 @return。"""
+    brief = False
+    params = set()
+    has_return = False
+    stack = [full_comment]
+    while stack:
+        node = stack.pop()
+        kind = node.get("kind")
+        if kind == "BlockCommandComment":
+            if node.get("name") in {"brief", "short"}:
+                brief = True
+            elif node.get("name") in {"return", "returns", "retval"}:
+                has_return = True
+        elif kind == "ParamCommandComment" and node.get("param"):
+            params.add(node["param"])
+        stack.extend(node.get("inner", []))
+    return brief, params, has_return
+
+
+def needs_return(node):
+    """构造/析构/转换函数与 main 不要求 @return；其余按 AST 函数类型的返回部分判断。"""
+    if node.get("kind") in {"CXXConstructorDecl", "CXXDestructorDecl", "CXXConversionDecl"}:
+        return False
+    if node.get("name") == "main":
+        return False
+    qual = node.get("type", {}).get("qualType", "")
+    if "->" in qual:  # 尾置返回类型：auto (...) -> T
+        result = qual.rsplit("->", 1)[1]
+    else:
+        result = qual.split("(", 1)[0]
+    return result.strip() != "void"
+
+
 def documented_functions(ast, directory, owned, translation_unit):
     records = []
     current_file = None
 
-    def walk(node):
+    def track(location):
+        # Clang JSON 只在文件变化时打印 file，顺序为 loc、range.begin、range.end（含展开/拼写位置）。
         nonlocal current_file
+        for sub in ("spellingLoc", "expansionLoc"):
+            if sub in location:
+                track(location[sub])
+        if location.get("file"):
+            current_file = (directory / location["file"]).resolve()
+
+    def walk(node):
         loc = node.get("loc", {})
-        # 宏展开的声明不在此检查的证明范围内；人工审查。
-        if loc.get("file"):
-            current_file = (directory / loc["file"]).resolve()
+        track(loc)
         path = current_file
+        track(node.get("range", {}).get("begin", {}))
+        track(node.get("range", {}).get("end", {}))
+        kind = node.get("kind")
         children = node.get("inner", [])
-        if (node.get("kind") in FUNCTIONS and not node.get("isImplicit")
+        # 隐式模板实例化不是源码中的独立声明，只检查模板本体。
+        if kind == "ClassTemplateSpecializationDecl" and not node.get("explicit"):
+            return
+        if kind == "FunctionTemplateDecl":
+            docs = [c for c in children if c.get("kind") == "FullComment"]
+            pattern = next((c for c in children if c.get("kind") in FUNCTIONS), None)
+            for child in children:
+                if child is pattern:
+                    # 模板的文档块挂在 FunctionTemplateDecl 上，转交给模板本体判断。
+                    if docs and not any(c.get("kind") == "FullComment" for c in child.get("inner", [])):
+                        child = dict(child, inner=child.get("inner", []) + docs)
+                    walk(child)
+                elif child.get("kind") not in FUNCTIONS:
+                    walk(child)
+                # 其余函数节点是隐式实例化，跳过。
+            return
+        # 宏展开的声明不在此检查的证明范围内；人工审查。
+        if (kind in FUNCTIONS and not node.get("isImplicit")
                 and "expansionLoc" not in loc and path in owned and "offset" in loc):
             key = node.get("mangledName") or (path, node.get("name"), node.get("type", {}).get("qualType"))
             # 不同翻译单元的内部链接函数不是同一个接口，不能共享文档证明。
-            if ((node.get("kind") == "FunctionDecl" and node.get("storageClass") == "static")
+            if ((kind == "FunctionDecl" and node.get("storageClass") == "static")
                     or "_GLOBAL__N_" in str(key)):
                 key = (translation_unit, key)
-            has_doc = any(n.get("kind") == "FullComment" for n in children)
-            records.append((key, has_doc, path, node.get("name"), loc.get("line", "?")))
+            doc = next((n for n in children if n.get("kind") == "FullComment"), None)
+            missing = None
+            if doc is not None:
+                brief, params, has_return = comment_tags(doc)
+                missing = [] if brief else ["@brief"]
+                missing += [f"@param {c['name']}" for c in children
+                            if c.get("kind") == "ParmVarDecl" and c.get("name") and c["name"] not in params]
+                if needs_return(node) and not has_return:
+                    missing.append("@return")
+            records.append((key, missing, path, node.get("name"), loc.get("line", "?")))
         for child in children:
             walk(child)
     walk(ast)
@@ -139,12 +207,22 @@ def check_docs(root, entries, owned, major):
         if proc.returncode:
             raise ConfigError(f"DOC-AST failed for {path}:\n{proc.stderr}")
         records.extend(documented_functions(parse_json(proc.stdout), directory, owned, path))
-    documented = {key for key, doc, *_ in records if doc}
-    missing = {(str(path.relative_to(root)), name, line) for key, doc, path, name, line in records
-               if key not in documented}
-    for path, name, line in sorted(missing, key=str):
-        print(f"DOC-001 {path}:{line}: missing Doxygen block for {name}")
-    return bool(missing)
+    # 同一函数的声明与定义可跨 TU 合并：任一处文档块标签完整即通过。
+    complete = {key for key, missing, *_ in records if missing == []}
+    documented = {key for key, missing, *_ in records if missing is not None}
+    problems = {}
+    for key, missing, path, name, line in records:
+        if key in complete:
+            continue
+        rel = str(path.relative_to(root))
+        if key not in documented:
+            problems[key] = (rel, line, name, "missing Doxygen block")
+        elif missing is not None and (key not in problems or len(missing) < problems[key][4]):
+            problems[key] = (rel, line, name, "incomplete Doxygen: missing " + ", ".join(missing),
+                             len(missing))
+    for rel, line, name, message, *_ in sorted(problems.values(), key=lambda p: (p[0], str(p[1]))):
+        print(f"DOC-001 {rel}:{line}: {message} for {name}")
+    return bool(problems)
 
 
 def verify_tidy(tidy, path, config):
@@ -261,7 +339,7 @@ def check(root, manifest):
         sources = cpp + [p for p in c_files if p.suffix == ".c"]
         entries = compile_entries(root, root / manifest["compile_commands"], sources)
         failed |= check_docs(root, entries, set(cpp + headers + c_files + doc_headers), major)
-        print("DOC-001: only associated block presence checked; English/semantics require review")
+        print("DOC-001: block and @brief/@param/@return presence checked; English/semantics require review")
     if not failed:
         print("PASS style gate")
     return int(failed)

@@ -40,7 +40,7 @@
 | [InfiniTime main](https://github.com/InfiniTimeOrg/InfiniTime/blob/9ad16304f5fd526b781a760cf1313813d232645e/doc/coding-convention.md)，`9ad16304f5fd526b781a760cf1313813d232645e` | `doc/coding-convention.md` | 上游明文：2 空格、同行花括号、类型/命名空间 PascalCase、变量 camelCase、成员不加前后缀。采用重视可读性与明确风格的理由，未照搬这些具体取值。 |
 | [Pigweed Style Guide](https://pigweed.dev/style_guide.html) 的 Git 源码，`c9174437f47c28f60d4b1a14ad9835049b5782dc` | `docs/sphinx/style_guide.rst`；`docs/sphinx/style/cpp.rst` | 上游明文：Google 风格及其覆盖、自动格式化、控制体花括号、C 兼容头/void 参数/受保护 extern C、所有权与线程上下文文档。采用边界与文档要求的依据，不把其所有资源策略施加给 Linux。 |
 
-本仓库新定：readable-cpp 的 4 空格、100 列目标、函数花括号换行/控制体同行、lowerCamelCase 方法、私有成员 `_` 与 `kPascalCase` 的组合，是本仓库的可选风格，不声称 X-TRACK/InfiniTime/Pigweed 正式标准如此规定。X-TRACK 的 raw new/delete 所有权、无类型事件包不采用；原创 UI 示例使用借用引用和有类型返回状态。逐函数 Doxygen（默认英文，项目可指定语言）是本仓库新定的默认规则，不是上述上游标准原文；工具仅证明关联块存在。
+本仓库新定：readable-cpp 的 4 空格、100 列目标、函数花括号换行/控制体同行、lowerCamelCase 方法、私有成员 `_` 与 `kPascalCase` 的组合，是本仓库的可选风格，不声称 X-TRACK/InfiniTime/Pigweed 正式标准如此规定。X-TRACK 的 raw new/delete 所有权、无类型事件包不采用；原创 UI 示例使用借用引用和有类型返回状态。逐函数 Doxygen（默认英文，项目可指定语言）是本仓库新定的默认规则，不是上述上游标准原文；工具证明关联块与 `@brief`/`@param`/`@return` 标签存在。
 
 ## 已知需要随上游复核的点
 

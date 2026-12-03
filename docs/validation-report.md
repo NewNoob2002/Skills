@@ -327,3 +327,24 @@ G17：legacy 驱动变体必须匹配 `fatal error: driver/timer.h: No such file
 - 完整回归：设置 ETL 与 CppUTest 路径后 `python3 -B -m unittest discover -s tests -v` → 268 项通过、0 跳过（142.305s）。命令、工具链版本和未执行项见 [readable-cpp 证据](evidence/readable-cpp-2026-11-17.md) §7。
 
 未执行：目标 MCU/RK3588 板上运行、真实 CAN 收发、托管 CI；自动检查只证明文档块存在，英文与接口语义仍由评审确认。历史章节数值保持原样，未覆盖。
+
+## 13. Doxygen 标签完整性（2026-12-03）
+
+对象：`3254fb6` 上的未提交工作树；未提交、未推送，未做烧录或实机操作。
+
+起因：USBHost 工程验收发现，`DOC-001` 只检查"有文档块"，所以纯文字 `///` 也能通过，函数注释没有 `@brief`/`@param`/`@return`。`DOC-001` 因此加严：文档块内必须有 `@brief`，每个具名参数要有 `@param <名>`，非 `void` 函数要有 `@return`（构造、析构、转换函数和 `main` 除外）。只在 `.c`/`.cpp` 中定义的内部函数，文档写在定义前。
+
+`style_gate.py` 的改动：
+- 从 Clang AST 的 `FullComment` 中读取 `BlockCommandComment`（brief/short、return/returns/retval）和 `ParamCommandComment`。同一函数跨 TU 的声明和定义合并判断，任一处标签齐全即通过。缺文档块时仍报 `missing Doxygen block`；有块但标签不全时，报 `incomplete Doxygen: missing ...`。
+- 修正文件归属：Clang JSON 只在文件变化时打印 `file`，打印顺序为 loc、range.begin、range.end。原实现只跟踪 loc，可能把系统头中的声明误判为上一个自有文件的函数。
+- 跳过隐式模板实例化（`ClassTemplateSpecializationDecl`，以及 `FunctionTemplateDecl` 模板本体之后的实例化节点），文档以模板本体为准。
+
+同步更新了 `SKILL.md`、`rules.yaml`、`coding.md`、`barr-c.md`、`readable-cpp.md`、`profiles.md`、`review-checklist.md`、`sources.md`、`AGENTS.md.template` 和 README。原夹具中有返回 `int` 但没写 `@return` 的函数，已补上 `@return`。
+
+本轮实测：
+- 新增回归 `test_doxygen_tags_required`：分别缺 `@brief`、缺 `@param value`、缺 `@return`，三种情况都触发 `DOC-001`；文档写在头文件声明处、定义在 `.cpp` 的函数不报错。
+- `python3 -B -m unittest tests.test_readable_cpp` → 9 项通过。
+- `python3 -B -m unittest discover -s tests` → 269 项，0 失败，2 项跳过。跳过的是未设置 `ETL_INCLUDE`/`CPPUTEST_PREFIX` 的 C++ 模板集成检查，本轮没有改模板。
+- `python3 -B tools/validate_skill.py` → 32 PASS。删除测试运行残留的 `scripts/__pycache__` 后，hygiene 检查恢复通过。
+
+未执行：ETL/CppUTest 完整模板检查；目标板运行；托管 CI。自动检查只证明标签存在，描述的准确性和语言质量仍由评审确认。

@@ -60,7 +60,7 @@ skills/embedded-engineering/    # 唯一可安装单元（install.sh 复制此�
 │   ├── arch_lint.py            # 分层依赖/HAL/寄存器访问检查（C 与 C++）
 │   ├── cpp_cost.py             # ELF 门禁：按等级禁止的运行时符号、段预算、A/B 增量
 │   ├── bench/                  # C++ 特性开销微基准（在你的工具链上复现）
-│   ├── style_gate.py           # 显式 C/C++ 范围、布局/命名、默认 Doxygen 块存在性
+│   ├── style_gate.py           # 显式 C/C++ 范围、布局/命名、默认 Doxygen 块与标签
 │   └── barrc/check.sh          # Barr Group 官方 BARR-C:2018 门禁封装
 ├── assets/
 │   ├── AGENTS.md.template      # 固件仓库的常驻规则模板
@@ -122,7 +122,7 @@ research/                       # 来源矩阵与规范冲突分析
 
 按 [清单示例](skills/embedded-engineering/references/cpp/readable-cpp.md) 创建 `style-gate.json`，然后用 `python3 skills/embedded-engineering/scripts/style_gate.py --root /path/to/project --manifest /path/to/project/style-gate.json` 执行。GitHub/GitLab 模板使用同一门禁，要求真实 `compile_commands.json`、显式文件范围和校验工具主版本；空范围不扩大到全仓。`.h` 由契约和清单分类，C API 仍按平台 C 规则。Zephyr/ESP-IDF 保留平台门禁，Linux 不继承 MCU 运行时/链接约束。
 
-[可选应用结构参考](skills/embedded-engineering/references/architecture/ui-application.md) 用原创背光例子说明页面、业务服务与硬件适配。默认规则要求所有新增自有 C/C++ 函数/方法有 Doxygen（声明或定义择一；类注释不能替代；默认英文，项目可指定语言）；工具只检查块是否存在，英文和语义由人评审。遗留/第三方/生成代码不选入门禁；显式关闭须记录原因。
+[可选应用结构参考](skills/embedded-engineering/references/architecture/ui-application.md) 用原创背光例子说明页面、业务服务与硬件适配。默认规则要求所有新增自有 C/C++ 函数/方法有 Doxygen（声明或定义择一；类注释不能替代；默认英文，项目可指定语言）；块内须含 `@brief`、逐参数 `@param`、非 void 的 `@return`；工具检查块与标签存在，英文和语义由人评审。遗留/第三方/生成代码不选入门禁；显式关闭须记录原因。
 
 可直接构建的 readable-cpp 分层示例见 [examples/g474-backlight](examples/g474-backlight/)：C ABI 入口、页面、业务服务、端口和假适配器分层，附主机测试与 `style-gate.json`；目标板运行仍为 `NOT_RUN`。
 

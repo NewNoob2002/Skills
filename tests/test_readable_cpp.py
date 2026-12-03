@@ -123,6 +123,7 @@ class ReadableCppTest(unittest.TestCase):
             put(root, "cpp/include_order.cpp",
                 '#include "other.hpp"\n#include "include_order.hpp"\n\n'
                 '/// @brief Return a fixed value for the include-order fixture.\n'
+                '/// @return Always 0.\n'
                 'int includeOrderValue()\n{\n    return 0;\n}\n')
             cmake = root / "CMakeLists.txt"
             cmake.write_text(cmake.read_text().replace("cpp/test.cpp)",
@@ -134,6 +135,7 @@ class ReadableCppTest(unittest.TestCase):
             put(root, "cpp/include_order.cpp",
                 '#include "include_order.hpp"\n#include "other.hpp"\n\n'
                 '/// @brief Return a fixed value for the include-order fixture.\n'
+                '/// @return Always 0.\n'
                 'int includeOrderValue()\n{\n    return 0;\n}\n')
             self.assert_ok(self.gate(root))
 
@@ -165,6 +167,7 @@ class ReadableCppTest(unittest.TestCase):
                 '#include <sys/epoll.h>\n#include <sys/socket.h>\n#include <unistd.h>\n'
                 '#include <stdexcept>\n#include <typeinfo>\n'
                 '/// @brief Return a fixed value for the host test.\n'
+                '/// @return Always 0.\n'
                 'int project_function() { return 0; }\n'
                 '/// @brief Exercise the SocketCAN/epoll host path.\n'
                 'int main() {\n  try { throw std::runtime_error("host"); }\n'
@@ -230,12 +233,13 @@ class ReadableCppTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             make_mcu(root)
-            for name, comment in (("first", "/// @brief Return a fixed level."),
+            for name, comment in (("first", "/// @brief Return a fixed level.\n/// @return Always 0."),
                                   ("second", "// Ordinary comment, not documentation.")):
                 path = put(root, f"cpp/doc_{name}.cpp", f"{comment}\n"
                     "static int localValue() { return 0; }\nnamespace {\n"
                     f"{comment}\nint hiddenValue() {{ return 0; }}\n}}\n"
-                    f"/// @brief Use both local helpers.\nint {name}Value()\n"
+                    f"/// @brief Use both local helpers.\n/// @return Sum of both helpers.\n"
+                    f"int {name}Value()\n"
                     "{ return localValue() + hiddenValue(); }\n")
                 self.assert_ok(run("clang-format", "-i", path))
             path = root / "CMakeLists.txt"
@@ -247,6 +251,40 @@ class ReadableCppTest(unittest.TestCase):
             self.assertIn("DOC-001 cpp/doc_second.cpp", proc.stdout)
             self.assertIn("missing Doxygen block for localValue", proc.stdout)
             self.assertIn("missing Doxygen block for hiddenValue", proc.stdout)
+            self.assertNotIn("CPPF-002", proc.stdout)
+
+    def test_doxygen_tags_required(self):
+        # 有文档块但缺 @brief、@param 或非 void 的 @return 均为 DOC-001；任一声明完整即可合并通过。
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            make_mcu(root)
+            cases = {
+                "no_brief": "/// Plain text without tags.\n/// @param value Input.\n/// @return Echo.\n",
+                "no_param": "/// @brief Echo the input.\n/// @return Echo.\n",
+                "no_return": "/// @brief Echo the input.\n/// @param value Input.\n",
+            }
+            sources = []
+            for name, doc in cases.items():
+                path = put(root, f"cpp/tag_{name}.cpp",
+                           f"{doc}int {name.split('_')[0]}{name.split('_')[1].title()}(int value)\n{{\n    return value;\n}}\n")
+                sources.append(f"cpp/tag_{name}.cpp")
+                self.assert_ok(run("clang-format", "-i", path))
+            path = put(root, "cpp/tag_split.hpp", "#pragma once\n\n/// @brief Echo the input.\n"
+                       "/// @param value Input.\n/// @return Echo.\nint splitValue(int value);\n")
+            impl = put(root, "cpp/tag_split.cpp", '#include "tag_split.hpp"\n\n'
+                       "int splitValue(int value)\n{\n    return value;\n}\n")
+            for item in (path, impl):
+                self.assert_ok(run("clang-format", "-i", item))
+            cmake = root / "CMakeLists.txt"
+            cmake.write_text(cmake.read_text().replace(
+                "cpp/test.cpp)", "cpp/test.cpp " + " ".join(sources) + " cpp/tag_split.cpp)"))
+            configure(root)
+            proc = self.gate(root)
+            self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+            self.assertIn("missing @brief for noBrief", proc.stdout)
+            self.assertIn("missing @param value for noParam", proc.stdout)
+            self.assertIn("missing @return for noReturn", proc.stdout)
+            self.assertNotIn("splitValue", proc.stdout)
             self.assertNotIn("CPPF-002", proc.stdout)
 
     def test_empty_config_tool_and_database_diagnostics(self):

@@ -121,7 +121,7 @@ rules:
       gap: "未编译分支、宏、模板依赖名、C ABI 豁免理由与命名语义需人工审查"
 
   - id: DOC-001
-    title: "默认规则：所有新增自有 C/C++ 函数与方法有 Doxygen（默认英文），声明或定义择一；类级说明不替代"
+    title: "默认规则：所有新增自有 C/C++ 函数与方法有 Doxygen（默认英文），含 @brief、逐参数 @param、非 void 的 @return；声明或定义择一；类级说明不替代"
     level: mandatory
     profiles: [all]
     lang: [c, cpp]
@@ -132,7 +132,7 @@ rules:
       method: auto
       tool: style_gate
       coverage: partial
-      gap: "AST 仅检查关联文档块存在；英文、参数/返回/错误/上下文/所有权语义、重复、宏、未编译分支和未触达头需评审"
+      gap: "AST 检查关联文档块及 @brief/@param/@return 标签存在；英文、描述是否准确、错误/上下文/所有权语义、重复、宏、未编译分支和未触达头需评审"
 
   # ---------------------------------------------------------------- GEN：全 profile 的护栏与流程
   - id: GEN-001
