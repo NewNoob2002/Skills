@@ -18,14 +18,14 @@
     - +:tests/**
     - -:tests/support
   :source:
-    - app/**
     - module/**
-    - driver/**
-    - bsp/**
+    - driver/device/**
+    # app/**、bsp/**、driver/bus/** 通常依赖厂商头或含 main()，仅在已隔离可测时按需加入。
   :include:
     - interface/**
     - module/**
-    - driver/**
+    - driver/device/**
+    # 如项目有 common/**、lib/** 等公共无硬件头，按需加入（Ceedling 1.2.2 要求目录存在）。
   :support:
     - tests/support
 
@@ -49,6 +49,8 @@
       - -Wsign-compare
       - -Wshadow
       - -Wundef
+      - -Wswitch-default
+      - -Wimplicit-fallthrough
       - -Wvla
 
 :cmock:

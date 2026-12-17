@@ -25,7 +25,7 @@ Clang 另加 `-fno-c++-static-destructors`。
 ```text
 -Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wsign-conversion -Wold-style-cast
 -Wnon-virtual-dtor -Woverloaded-virtual -Wcast-align -Wdouble-promotion
--Wnull-dereference -Wimplicit-fallthrough -Wundef
+-Wfloat-equal -Wnull-dereference -Wimplicit-fallthrough -Wundef
 ```
 
 - C++20 默认启用 `-Wvolatile`：`volatile` 对象的 `++`、`--`、复合赋值已弃用，旧寄存器代码迁移时会报错。

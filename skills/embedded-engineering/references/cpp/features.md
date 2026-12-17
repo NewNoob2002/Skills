@@ -9,6 +9,7 @@
 | `mcu-baremetal` | ✅ | T0 或 T1（按资源） |
 | `mcu-rtos`（FreeRTOS、ThreadX、CMSIS-RTOS2） | ✅ | T1 或 T2 |
 | `zephyr` | ⚠️ 仅应用层；内核、驱动、`SYS_INIT` 保持 C（Zephyr 官方 C++ 文档） | T1 或 T2 |
+| `esp-idf` | ✅ 按组件与 `sdkconfig` 配置；与 C SDK 边界用 `extern "C"` 与 `esp_err_t` 映射 | T1 或 T2 |
 | `linux-kernel` | ❌ 内核不支持 C++，不得引入 | — |
 | `linux-userspace` | ✅ | T3 |
 
@@ -19,8 +20,8 @@
 | 等级 | 资源 | 典型器件 | 关键约束 |
 | --- | --- | --- | --- |
 | **T0** | Flash ≤ 64 KB 或 RAM ≤ 16 KB | Cortex-M0/M0+/M23、小型 RISC-V、8 位 | 每 100 B 都要有理由；ARMv6-M 没有 LDREX/STREX |
-| **T1** | Flash 64 KB–1 MB，RAM 16–512 KB | Cortex-M3/M4/M33，单核 RTOS | 无堆，或仅初始化期分配 |
-| **T2** | Flash ≥ 1 MB 或 RAM ≥ 512 KB，有 cache 或多核 | Cortex-M7/M55/M85、ESP32-S3、双核 MCU | 确定性池或注入式分配器；cache 一致性；SMP |
+| **T1** | 不满足 T0，且 Flash < 1 MB 或 RAM < 512 KB | Cortex-M3/M4/M33、1 MB Flash + 128 KB RAM MCU | 无堆，或仅初始化期分配 |
+| **T2** | Flash ≥ 1 MB 且 RAM ≥ 512 KB（或带 cache/多核并经人工确认） | Cortex-M7/M55/M85、ESP32-S3、双核 MCU | 确定性池或注入式分配器；cache 一致性；SMP |
 | **T3** | MMU + Linux 用户态 | Cortex-A | 完整标准库；是否用异常由项目决定 |
 
 两个正交维度：
@@ -39,7 +40,7 @@
 | 模板实例化 | 记录实例数，重模板走非模板核心 | 监控 `nm --size-sort` 前 20 | 同 T1 | 自由 |
 | 标准库 | 白名单 | 白名单 + 灰名单 | 白名单 + 灰名单 | 全部（RT 线程除外） |
 | 格式化输出 | 禁 printf 族，用令牌化日志 | snprintf 仅非 RT | 同 T1 | 自由 |
-| 原子 RMW | 禁止（会链接失败），用临界区 | ≤ 32 位 lock-free；64 位用临界区 | 同 T1 + 多核内存序 | 自由 |
+| 原子 RMW | 按 CPU ISA：ARMv6-M/无 A 扩展 RISC-V 禁止（会链接失败），用临界区 | ≤ 32 位按 ISA lock-free（`is_always_lock_free`）；64 位用临界区 | 同 T1 + 多核内存序 | 自由 |
 | 局部静态动态初始化 | 禁止 | 仅调度器启动前首次触达 | 同 T1，或提供 RTOS 感知 guard | 允许 |
 | `cpp_cost.py check --tier` | T0 | T1 | T2 | T3（仅报告） |
 
@@ -59,7 +60,7 @@
 | Concepts（C++20） | 0（模板驱动 +28 B） | ✅ | ✅ | ✅ | ✅ | ✅ | C++17 用 `static_assert` + trait 回退 |
 | CRTP | +28 B（同模板） | ⚠️ | ⚠️ | ⚠️ | ✅ | ✅ | 只在静态多态类型间共享实现；C++20 优先 Concept + 自由函数 |
 | `virtual`（受保护非虚析构 + `final`） | +88 B；调用点与 C 函数表相同 | ⚠️ | ✅ | ✅ | ✅ | ⚠️ | 仅运行期选择的边界 |
-| 公有虚析构 | +340 B Flash、+412 B RAM（拉入 `operator delete`→`malloc/free`） | ❌ | ⚠️ | ⚠️ | ✅ | — | 无堆构建改为受保护非虚析构 |
+| 公有虚析构 | +340 B Flash、+412 B RAM（拉入 `operator delete`→`malloc/free`） | ❌ | ❌ | ❌ | ✅ | — | T0–T2 统一用受保护非虚析构 + `final`（`CPP-011`） |
 | 多重继承（纯接口） | 每基类一个 vptr | ❌ | ⚠️ | ⚠️ | ✅ | ⚠️ | 虚继承在 T0–T2 禁止 |
 | Lambda（局部使用） | 0 | ✅ | ✅ | ✅ | ✅ | ✅ | 存储的回调注意捕获的生命周期（F.53） |
 | `std::function` | +1148 B；拉入 `operator new`、`malloc`、`atexit`、`__throw_bad_function_call` | ❌ | ❌ | ❌ | ✅ | ❌ | `etl::delegate`（+72 B）、`etl::inplace_function`（+200 B）、`pw::Function` |
@@ -76,7 +77,7 @@
 | `<algorithm>` | 依算法而定 | ⚠️ | ✅ | ✅ | ✅ | ⚠️ | 排除会分配的 `stable_sort`、`inplace_merge` |
 | iostream | newlib-nano 下无法链接；完整 newlib 约 +391 KB | ❌ | ❌ | ❌ | ⚠️ | ❌ | 令牌化日志、轻量格式化库 |
 | printf / snprintf | +3932 B / +2611 B，均拉入 malloc | ❌ | ⚠️ | ⚠️ | ✅ | ❌ | 令牌化日志（如 `pw_tokenizer`） |
-| `std::atomic` ≤ 32 位 RMW | M3/M4/M7/M33：内联 LDREX/STREX（+20 B）；**M0/M0+：链接失败** | ❌ | ✅ | ✅ | ✅ | ✅ | `static_assert(is_always_lock_free)`；ARMv6-M 用临界区 |
+| `std::atomic` ≤ 32 位 RMW | M3/M4/M7/M33：内联 LDREX/STREX（+20 B）；**M0/M0+/无 A 扩展 RISC-V：链接失败** | ⚠️ | ⚠️ | ✅ | ✅ | ✅ | 按 CPU ISA 写 `static_assert(is_always_lock_free)`；ARMv6-M/无 A 扩展用临界区 |
 | `std::atomic` 64 位（32 位 MCU） | **链接失败**（`__atomic_*_8` 无实现） | ❌ | ❌ | ❌ | ✅ | ❌ | 临界区保护 |
 | `std::thread/mutex/condition_variable` | MCU RTOS 上不可用或不集成 | ❌ | ❌ | ❌ | ✅ | ⚠️ | RTOS 包装 + `std::lock_guard` |
 | 函数局部静态（动态初始化） | +84 B（含 `__cxa_guard_acquire`）；`-fno-threadsafe-statics` 下 +36 B | ❌ | ⚠️ | ⚠️ | ✅ | ❌ | 改用 `constinit` 全局 |

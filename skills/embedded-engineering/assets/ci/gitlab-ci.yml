@@ -15,6 +15,7 @@ static:
   image: <registry>/firmware-tools@sha256:<digest> # LLVM 23，门禁校验版本
   script:
     - cmake --preset <analysis-preset> -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+    # arch_lint.py 仅适用于 MCU 分层目录（mcu-baremetal / mcu-rtos）；其他 profile 请删除此行。
     - python3 "$SKILL_DIR/scripts/arch_lint.py" .
     # 同 GitHub：显式按 C/C++ 分流，空范围不调用全仓 BARR-C。
     - >-
@@ -35,6 +36,8 @@ target-build:
   image: <registry>/arm-gcc:<version>
   script:
     - cmake --preset <target-preset> && cmake --build --preset <target-preset>
+    # 有基线 ELF 时追加 A/B 尺寸增量（TEST-004）：
+    # - python3 "$SKILL_DIR/scripts/cpp_cost.py" diff <baseline/app.elf> <build/app.elf> --top 20
     - python3 "$SKILL_DIR/scripts/cpp_cost.py" check <build/app.elf> --tier <T1> --budget <budget.json>
   artifacts:
     paths:

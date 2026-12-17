@@ -42,6 +42,8 @@ NAME_RULES = [
     ("esp-idf", 4, "sdkconfig", lambda r, n: n == "sdkconfig" or n.startswith("sdkconfig.defaults"), None),
     ("esp-idf", 3, "component manager manifest", lambda r, n: n in ("idf_component.yml", "dependencies.lock"), None),
     ("esp-idf", 2, "partition table", lambda r, n: n == "partitions.csv" or (n.startswith("partitions") and n.endswith(".csv")), None),
+    ("esp-idf", 2, "ESP-IDF toolchain", lambda r, n: n.endswith((".cmake", "Makefile", "CMakeLists.txt")),
+     re.compile(r"xtensa-esp|riscv32-esp-elf")),
     ("linux-kernel", 5, "Kbuild file", lambda r, n: n == "Kbuild", None),
     ("linux-kernel", 4, "kbuild obj-y/obj-m", lambda r, n: n == "Makefile",
      re.compile(r"^\s*obj-(?:y|m|\$\()", re.M)),
@@ -59,12 +61,12 @@ NAME_RULES = [
     ("mcu-baremetal", 3, "vendor HAL header", lambda r, n: re.match(r"(stm32|gd32|at32|ch32|py32)\w*_hal\.h$|fsl_device_registers\.h$|nrfx\.h$", n) is not None, None),
     ("mcu-baremetal", 3, "CubeMX project", lambda r, n: n.endswith(".ioc"), None),
     ("mcu-baremetal", 2, "arm-none-eabi toolchain", lambda r, n: n.endswith((".cmake", "Makefile", "CMakeLists.txt")),
-     re.compile(r"arm-none-eabi|riscv(?:32|64)?-unknown-elf|xtensa-")),
+     re.compile(r"arm-none-eabi|riscv(?:32|64)?-unknown-elf")),
     ("linux-userspace", 3, "Yocto recipe", lambda r, n: n.endswith((".bb", ".bbappend")), None),
     ("linux-userspace", 3, "systemd unit", lambda r, n: n.endswith((".service", ".socket")), None),
     ("linux-userspace", 2, "Meson project", lambda r, n: n == "meson.build", None),
     ("linux-userspace", 2, "Linux userspace API", lambda r, n: Path(n).suffix in SOURCE_SUFFIXES,
-     re.compile(r'#\s*include\s*[<"](?:gpiod\.h|linux/spi/spidev\.h|linux/i2c-dev\.h|linux/can(?:/raw)?\.h|sys/epoll\.h|systemd/sd-daemon\.h)[>"]')),
+     re.compile(r'#\s*include\s*[<"](?:gpiod\.h|linux/spi/spidev\.h|linux/i2c-dev\.h|linux/can(?:/raw)?\.h|sys/epoll\.h|sys/signalfd\.h|sys/timerfd\.h|termios\.h|iio\.h|pthread\.h|systemd/sd-daemon\.h)[>"]')),
 ]
 
 TOOLING = {
@@ -114,10 +116,10 @@ def parse_memory_regions(text):
 
 
 def tier_for(flash, ram):
-    """按 references/cpp/features.md §2：任一条件满足即归入较低等级。"""
+    """按 references/cpp/features.md §2：任一条件满足即归入较低等级；单项缺失时不升格 T2。"""
     if (flash and flash <= TIER_T0_FLASH) or (ram and ram <= TIER_T0_RAM):
         return "T0"
-    if flash >= TIER_T2_FLASH or ram >= TIER_T2_RAM:
+    if flash >= TIER_T2_FLASH and ram >= TIER_T2_RAM:
         return "T2"
     return "T1"
 
@@ -221,13 +223,16 @@ def scan(root):
         if truncated:
             break
 
+    # Zephyr / ESP-IDF 自带构建、链接脚本或 FreeRTOS 配置，先于 mcu-* 合并抑制误判。
+    if scores.get("zephyr", 0) >= 4:
+        scores.pop("mcu-baremetal", None)
+    if scores.get("esp-idf", 0) >= 6:
+        scores.pop("mcu-baremetal", None)
+        scores.pop("mcu-rtos", None)
     # RTOS 项目通常也带启动文件和链接脚本；两者同时出现时以 mcu-rtos 为主。
     if scores.get("mcu-rtos") and scores.get("mcu-baremetal"):
         scores["mcu-rtos"] += scores["mcu-baremetal"]
         scores["mcu-baremetal"] = 0
-    # Zephyr 自带 linker/startup，不应再判为裸机。
-    if scores.get("zephyr", 0) >= 5:
-        scores.pop("mcu-baremetal", None)
 
     ranked = sorted(((p, s) for p, s in scores.items() if s > 0), key=lambda x: -x[1])
     suggested = ranked[0][0] if ranked else None

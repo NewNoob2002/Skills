@@ -1,6 +1,6 @@
 # C++ 架构模式与示例
 
-分层规则不变（[architecture/mcu-architecture.md](../architecture/mcu-architecture.md)）：`APP → MODULE → INTERFACE → BSP/DRIVER → PLATFORM`，`scripts/arch_lint.py` 同样检查 `.cpp/.hpp`。
+分层规则不变（[architecture/mcu-architecture.md](../architecture/mcu-architecture.md)）：`#include` 依赖方向为 `app → module → interface ← bsp/driver → platform`，`scripts/arch_lint.py` 同样检查 `.cpp/.hpp`。
 
 示例的完整版本在 `assets/cpp/templates/`。它们已用 arm-none-eabi-g++ 15.3 在 C++17/C++20 × Cortex-M0+/M4/M7 下以严格告警加 `-Werror` 编译，并通过 C++ clang-tidy 配置；CppUTest 测试在 host 上以 ASan/UBSan 运行通过。
 
@@ -76,7 +76,7 @@ static_assert(proj::UartDivider<80000000U, 115200U>::kDivider == 694U);
 | 场景 | 选择 |
 | --- | --- |
 | M3/M4/M7/M33，单字节/小结构流 | `proj::SpscRing<T, N>`（lock-free，acquire/release） |
-| M0/M0+（无 lock-free RMW） | `etl::queue_spsc_isr<T, N, proj::IrqAccessPolicy>`（ISR 用 `push_from_isr`，任务用 `pop`） |
+| M0/M0+、无 A 扩展 RISC-V（无 lock-free RMW） | `etl::queue_spsc_isr<T, N, proj::IrqAccessPolicy>`（ISR 用 `push_from_isr`，任务用 `pop`；在 `app/`/`module/` 中实例化时经 `osal/` 或 `bsp/` 包装策略头，避免直接包含 `platform/irq_lock.hpp` 触发 `ARCH-001`） |
 | 只需唤醒 | RTOS 任务通知 / `k_sem_give`，不传数据 |
 | DMA 完成 | 通知任务；数据处理在任务中，经 `DmaRxLease::complete()` 取回 |
 

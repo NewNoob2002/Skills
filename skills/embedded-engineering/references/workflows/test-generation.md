@@ -1,6 +1,6 @@
 # W06 测试用例生成
 
-测试的期望值来自规格，不来自实现（`GEN-006`）。框架按 profile 选择（`TEST-001`）：C 用 [verification/ceedling.md](../verification/ceedling.md)，C++ 用 [verification/cpp-testing.md](../verification/cpp-testing.md)，Zephyr 用 ztest。
+测试的期望值来自规格，不来自实现（`GEN-006`）。框架按 profile 选择（`TEST-001`）：MCU 的 C 用 [verification/ceedling.md](../verification/ceedling.md)、C++ 用 [verification/cpp-testing.md](../verification/cpp-testing.md)；Zephyr 用 ztest + Twister；ESP-IDF 用 IDF Unity + pytest-embedded（纯逻辑可辅以 Ceedling/CppUTest）；Linux 内核用 KUnit/kselftest；Linux 用户态优先沿用项目框架（无则 Ceedling/Unity/cmocka/CppUTest）。
 
 ## 概要
 
@@ -19,7 +19,7 @@
 2. 为每个期望值找来源：规格、数据手册、标准测试向量。不得运行实现、再把它的输出当作期望值。
 3. 选择接缝：C 用 CMock（[verification/ceedling.md](../verification/ceedling.md) §4）；C++ 优先编译期 Fake（`TEST-003`，[verification/cpp-testing.md](../verification/cpp-testing.md) §3）。
 4. 编写用例：一个用例只测一个行为，用例名描述该行为。
-5. 确认用例确实能失败：在实现之前运行（此时应当失败），或对实现注入缺陷做变异检查。
+5. 确认用例确实能失败：在实现之前配合桩实现运行断言（确认是断言失败而非缺符号编译失败），或对实现注入缺陷做变异检查。
 6. 运行测试并报告结果。
 
 ## 检查点

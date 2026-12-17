@@ -124,18 +124,28 @@ def comment_tags(full_comment):
     return brief, params, has_return
 
 
-def needs_return(node):
-    """构造/析构/转换函数与 main 不要求 @return；其余按 AST 函数类型的返回部分判断。"""
+def needs_return(node, scope=()):
+    """构造/析构/转换函数与全局 ::main 不要求 @return；其余按 AST 函数类型的返回部分判断。"""
     if node.get("kind") in {"CXXConstructorDecl", "CXXDestructorDecl", "CXXConversionDecl"}:
         return False
-    if node.get("name") == "main":
+    if node.get("kind") == "FunctionDecl" and node.get("name") == "main" and not scope:
         return False
-    qual = node.get("type", {}).get("qualType", "")
-    if "->" in qual:  # 尾置返回类型：auto (...) -> T
-        result = qual.rsplit("->", 1)[1]
-    else:
-        result = qual.split("(", 1)[0]
-    return result.strip() != "void"
+    qual = node.get("type", {}).get("qualType", "").strip()
+    depth = 0
+    arrow = -1
+    for idx in range(len(qual) - 1):
+        ch = qual[idx]
+        if ch in "([<":
+            depth += 1
+        elif ch in ")]>":
+            depth = max(0, depth - 1)
+        elif depth == 0 and qual[idx:idx + 2] == "->":
+            arrow = idx
+    if arrow != -1:
+        result = qual[arrow + 2:].strip()
+        return not re.fullmatch(r"(?:const\s+|volatile\s+)*void(?:\s+(?:const|volatile))*", result)
+    # 返回函数指针/函数引用（如 void (*())()、void (&())()）或 void* 不是 void 返回类型。
+    return not re.match(r"^(?:const\s+|volatile\s+)*void\s*\((?![*&])", qual)
 
 
 def documented_functions(ast, directory, owned, translation_unit):
@@ -151,7 +161,7 @@ def documented_functions(ast, directory, owned, translation_unit):
         if location.get("file"):
             current_file = (directory / location["file"]).resolve()
 
-    def walk(node):
+    def walk(node, scope=()):
         loc = node.get("loc", {})
         track(loc)
         path = current_file
@@ -170,32 +180,31 @@ def documented_functions(ast, directory, owned, translation_unit):
                     # 模板的文档块挂在 FunctionTemplateDecl 上，转交给模板本体判断。
                     if docs and not any(c.get("kind") == "FullComment" for c in child.get("inner", [])):
                         child = dict(child, inner=child.get("inner", []) + docs)
-                    walk(child)
+                    walk(child, scope)
                 elif child.get("kind") not in FUNCTIONS:
-                    walk(child)
+                    walk(child, scope)
                 # 其余函数节点是隐式实例化，跳过。
             return
         # 宏展开的声明不在此检查的证明范围内；人工审查。
         if (kind in FUNCTIONS and not node.get("isImplicit")
                 and not node.get("explicitlyDeleted") and not node.get("explicitlyDefaulted")
                 and "expansionLoc" not in loc and path in owned and "offset" in loc):
-            key = node.get("mangledName") or (path, node.get("name"), node.get("type", {}).get("qualType"))
+            key = node.get("mangledName") or ("scope", scope, node.get("name"),
+                                              node.get("type", {}).get("qualType"))
             # 不同翻译单元的内部链接函数不是同一个接口，不能共享文档证明。
             if ((kind == "FunctionDecl" and node.get("storageClass") == "static")
-                    or "_GLOBAL__N_" in str(key)):
+                    or "_GLOBAL__N_" in str(key) or "<anon>" in scope):
                 key = (translation_unit, key)
             doc = next((n for n in children if n.get("kind") == "FullComment"), None)
-            missing = None
-            if doc is not None:
-                brief, params, has_return = comment_tags(doc)
-                missing = [] if brief else ["@brief"]
-                missing += [f"@param {c['name']}" for c in children
-                            if c.get("kind") == "ParmVarDecl" and c.get("name") and c["name"] not in params]
-                if needs_return(node) and not has_return:
-                    missing.append("@return")
-            records.append((key, missing, path, node.get("name"), loc.get("line", "?")))
+            param_names = [c.get("name", "") for c in children if c.get("kind") == "ParmVarDecl"]
+            doc_info = comment_tags(doc) if doc is not None else None
+            records.append((key, doc_info, param_names, needs_return(node, scope),
+                            path, node.get("name"), loc.get("line", "?")))
+        next_scope = scope
+        if kind in {"NamespaceDecl", "CXXRecordDecl", "ClassTemplateDecl", "RecordDecl"}:
+            next_scope = scope + (node.get("name") or "<anon>",)
         for child in children:
-            walk(child)
+            walk(child, next_scope)
     walk(ast)
     return records
 
@@ -214,11 +223,33 @@ def check_docs(root, entries, owned, major):
             unseen.discard((directory / include).resolve())
     if unseen:
         raise ConfigError("DOC-001 headers not included by any TU: " + ", ".join(map(str, sorted(unseen))))
+    # 按参数位置合并声明与定义处的具名参数：声明处已具名按其自身名字检查（兼容 C/C++ ABI 命名差异）；
+    # 声明处省略形参名时回退到同位置其他声明的具名参数，防止头文件无名参数绕过 @param 检查。
+    pos_params = {}
+    for key, _doc_info, param_names, *_ in records:
+        slot = pos_params.setdefault(key, {})
+        for idx, pname in enumerate(param_names):
+            if pname and idx not in slot:
+                slot[idx] = pname
+    evaluated = []
+    for key, doc_info, param_names, req_ret, path, name, line in records:
+        missing = None
+        if doc_info is not None:
+            brief, params, has_return = doc_info
+            missing = [] if brief else ["@brief"]
+            slot = pos_params.get(key, {})
+            for idx, pname in enumerate(param_names):
+                expected = pname or slot.get(idx, "")
+                if expected and expected not in params:
+                    missing.append(f"@param {expected}")
+            if req_ret and not has_return:
+                missing.append("@return")
+        evaluated.append((key, missing, path, name, line))
     # 同一函数的声明与定义可跨 TU 合并：任一处文档块标签完整即通过。
-    complete = {key for key, missing, *_ in records if missing == []}
-    documented = {key for key, missing, *_ in records if missing is not None}
+    complete = {key for key, missing, *_ in evaluated if missing == []}
+    documented = {key for key, missing, *_ in evaluated if missing is not None}
     problems = {}
-    for key, missing, path, name, line in records:
+    for key, missing, path, name, line in evaluated:
         if key in complete:
             continue
         rel = str(path.relative_to(root))
@@ -324,7 +355,7 @@ def check(root, manifest):
             if "[clang-diagnostic-error]" in output or "Error while processing" in output:
                 raise ConfigError(output)
             if proc.returncode:
-                if not re.search(r"\[(?:readability|bugprone|cppcoreguidelines|modernize|performance|misc|hicpp)-", output):
+                if not re.search(r"\[[a-z][a-z0-9]+-[a-z0-9_.-]+(?:,[^\]]+)?\]", output):
                     raise ConfigError(output)
                 print("CPPF-002 clang-tidy:\n" + output)
                 failed = True

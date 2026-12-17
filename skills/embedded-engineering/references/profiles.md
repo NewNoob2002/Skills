@@ -41,7 +41,7 @@
 | 动态内存 | 不禁止，但 rovinax 架构禁运行期 malloc | coding guidelines Dir 4.12 禁止 | 正常使用，必须处理失败 | MCU：初始化后禁 malloc；kernel：检查失败、优先 `devm_*` 仅当子系统惯例如此 |
 | `volatile` | 1.8.c（线程共享用途已撤回） | 寄存器经设备 API 访问 | `volatile` 视为有害，用 `READ_ONCE`/`readl` | 任何 profile 都不得用 `volatile` 做线程同步 |
 | ISR 命名 `_isr`（6.5.b） | 要求 | 不要求 | `*_irq_handler` 等惯例 | MCU：自写 ISR 用 `_isr`；向量表固定名（`USART1_IRQHandler`）为记录在案的例外 |
-| 头文件保护 | `#ifndef` guard（4.2.b），`#pragma` 受限（1.1.c） | `#ifndef ZEPHYR_..._H_` guard | `#ifndef _LINUX_FOO_H` guard | 统一用 guard，不用 `#pragma once` |
+| 头文件保护 | `#ifndef` guard（4.2.b），`#pragma` 受限（1.1.c） | `#ifndef ZEPHYR_..._H_` guard | `#ifndef _LINUX_FOO_H` guard | MCU/Zephyr/Linux 统一用 `#ifndef` guard；ESP-IDF 按 `ESP-006` 用 `#pragma once` |
 
 **ESP-IDF**（`esp-idf` profile，依据 ESP-IDF Style Guide，见 [platforms/esp-idf.md](platforms/esp-idf.md) §2）：4 空格缩进、禁止 tab；函数定义花括号换行、控制语句花括号同行；行宽 120；静态变量 `s_` 前缀而非 `g_`/`p_`/`b_`；头文件用 `#pragma once`（与 `C-016` 冲突，按 `ESP-006` 裁决）；`//` 注释允许。BARR-C 格式/命名层不用于 IDF 组件，安全核心中不冲突的规则仍适用。
 

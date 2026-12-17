@@ -9,6 +9,7 @@
 | C 模块（MCU） | Ceedling（[verification/ceedling.md](ceedling.md)） | CppUTest（与 C++ 统一时） |
 | C++ 模块（MCU） | **CppUTest** + CppUMock | GoogleTest/gMock（仅 host，项目已使用时）；Pigweed 项目用 `pw_unit_test` |
 | Zephyr 应用（C/C++） | ztest + Twister（[platforms/zephyr.md](../platforms/zephyr.md)） | 纯逻辑可额外用 CppUTest |
+| ESP-IDF 组件（C/C++） | IDF Unity（`test_apps/`）+ `pytest-embedded`（[platforms/esp-idf.md](../platforms/esp-idf.md)） | 纯逻辑 host 测试可用 Ceedling/CppUTest |
 | Linux 用户态 C++ | 项目既有框架；无则 CppUTest | GoogleTest（项目已使用时） |
 
 ## 2. CppUTest 要点
@@ -64,8 +65,8 @@ build-host/host_tests -r2 -s        # 重复两次 + 随机顺序：暴露测试
 | 工具 | 配置 | 说明 |
 | --- | --- | --- |
 | 编译器 | `assets/cpp/compile_flags.md` 告警组 + `-Werror` | 第三方头用 `-isystem` |
-| clang-tidy | `assets/cpp/.clang-tidy`；`platform/` 用 `clang-tidy-platform.yaml` | 关闭项及原因写在配置注释中 |
-| clang-format | `assets/cpp/.clang-format`（C++）/ `assets/barr-c/.clang-format`（C） | 按文件类型分开调用 |
+| clang-tidy | `assets/cpp/.clang-tidy`（或显式选用的 `assets/cpp/readable-cpp/.clang-tidy`）；`platform/` 用 `clang-tidy-platform.yaml` | 关闭项及原因写在配置注释中 |
+| clang-format | `assets/cpp/.clang-format`（或 `readable-cpp/.clang-format`）/ `assets/barr-c/.clang-format`（C） | 按文件类型分开调用，或用 `scripts/style_gate.py` 按清单统一检查 |
 | arch_lint | `scripts/arch_lint.py`（同时扫描 `.c/.h/.cpp/.hpp/.cc/.hh`） | 分层依赖、HAL 调用、寄存器访问 |
 | Clang `-Wthread-safety` | 锁注解宏 | 可选 |
 | cppcheck | — | 补充 |
@@ -77,10 +78,10 @@ build-host/host_tests -r2 -s        # 重复两次 + 随机顺序：暴露测试
 
 | 指标 | 方法 | 门禁 |
 | --- | --- | --- |
-| 禁用运行时符号 | `scripts/cpp_cost.py check app.elf --tier T1` | fail 级发现即失败；已评审的例外用 `--allow <class>` 并在评审记录中说明 |
+| 禁用运行时符号 | `scripts/cpp_cost.py [--prefix <pfx>] check app.elf --tier T1` | fail 级发现即失败；已评审的例外用 `--allow <class>` 并在评审记录中说明（也支持把 `--prefix`/`--json` 放在子命令后） |
 | 段预算 | `cpp_cost.py check app.elf --tier T1 --budget budget.json`（键：`text_max data_max bss_max flash_max ram_max`） | 超出即失败 |
 | 增量 | `cpp_cost.py diff base.elf new.elf --top 20` | 报告中附段增量与前 20 符号 |
-| 工具链复现 | `scripts/bench/run.sh --cpu <cpu> [--float-abi soft] --etl <etl>/include` | 新工具链/新选项落地时运行一次 |
+| 工具链复现 | `scripts/bench/run.sh --cpu <cpu> [--float-abi soft] [--etl <etl>/include]` | 新工具链/新选项落地时运行一次 |
 | 栈 | `-fstack-usage` + 调用图最坏路径；运行期水位线 | 每个任务余量 ≥ 项目阈值 |
 | 执行时间 | Cortex-M3+：DWT `CYCCNT` 包围被测代码；ISR 时延/抖动：GPIO 翻转 + 逻辑分析仪；M0/M0+：SysTick 或 GPIO | 关键路径实测分布进报告；未测记 `NOT_RUN` |
 | 启动时间 | 复位到 `main()`、到调度器启动的 GPIO 标记 | 全局构造增多时复测 |

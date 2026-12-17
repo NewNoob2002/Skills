@@ -1,6 +1,6 @@
 # RISC-V MCU 要点（与 Cortex-M 的差异）
 
-适用于 `mcu-baremetal` / `mcu-rtos` 中的 RISC-V 目标。分层、ISR、RTOS 的通用规则不变，见 [rtos/mcu-isr-rtos.md](../rtos/mcu-isr-rtos.md)。RISC-V 的中断控制器、cache 和部分 CSR 由各厂商实现，**一切以芯片参考手册为准**（`GEN-002`）。架构依据：RISC-V Unprivileged / Privileged Specification。
+适用于 `mcu-baremetal` / `mcu-rtos` / `esp-idf` 中的 RISC-V 目标。分层、ISR、RTOS 的通用规则不变，见 [rtos/mcu-isr-rtos.md](../rtos/mcu-isr-rtos.md)（ESP-IDF 另见 [platforms/esp-idf.md](esp-idf.md) §6）。RISC-V 的中断控制器、cache 和部分 CSR 由各厂商实现，**一切以芯片参考手册为准**（`GEN-002`）。架构依据：RISC-V Unprivileged / Privileged Specification。
 
 ## 1. 中断模型
 

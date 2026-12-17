@@ -10,8 +10,11 @@ main (void)
         OVER_PERCENT   = 120U,
         NORMAL_PERCENT = 42U
     };
-    return ((backlight_clamp(OVER_PERCENT) == MAX_PERCENT) && (backlight_clamp(0U) == 0U) &&
-            (backlight_clamp(NORMAL_PERCENT) == NORMAL_PERCENT))
+    return ((MAX_PERCENT == backlight_clamp(OVER_PERCENT)) &&
+            (0U == backlight_clamp(0U)) &&
+            (NORMAL_PERCENT == backlight_clamp(NORMAL_PERCENT)))
                ? 0
                : 1;
 }
+
+/*** end of file ***/

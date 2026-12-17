@@ -17,8 +17,8 @@
 
 1. 运行 `scripts/detect_profile.py <repo>`，核对证据文件；多 profile 仓库按目录划分。
 2. 读项目显式规则（[profiles.md](../profiles.md) §1）。
-3. 机械检查：MCU 运行 `scripts/arch_lint.py`；仓库可构建时检查编译告警；有 ELF 时运行 `scripts/cpp_cost.py check`。
-4. 人工审查：MCU 用 [architecture/mcu-architecture.md](../architecture/mcu-architecture.md) §5 的清单；Zephyr 看设备模型、devicetree、Kconfig；内核看子系统框架。
+3. 机械检查：MCU 运行 `scripts/arch_lint.py`；仓库可构建时检查编译告警；有未剥离 ELF 且适用时运行 `scripts/cpp_cost.py check <elf> --tier <Tn>`（非 ARM 工具链先传 `--prefix`）。
+4. 人工审查：MCU 用 [architecture/mcu-architecture.md](../architecture/mcu-architecture.md) §5 的清单；Zephyr 看设备模型、devicetree、Kconfig；ESP-IDF 看组件依赖、SMP/IRAM 与架构隔离（[platforms/esp-idf.md](../platforms/esp-idf.md)）；Linux 内核看子系统框架；Linux 用户态看硬件适配层与进程边界（[platforms/linux-userspace.md](../platforms/linux-userspace.md)）。
 5. 审查 ISR、RTOS 与 DMA（[rtos/mcu-isr-rtos.md](../rtos/mcu-isr-rtos.md)）。
 6. 用 map/size 核对资源余量（无构建产物时标 `NOT_RUN`）。
 7. 汇总：每条发现给出 Rule ID、证据、危害和建议，按严重度排序。

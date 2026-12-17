@@ -11,6 +11,12 @@
 #include "proj_status.hpp"
 #include "vendor_i2c_bus.hpp"
 
+#if defined(__cpp_constinit)
+#define PROJ_CONSTINIT constinit
+#else
+#define PROJ_CONSTINIT
+#endif
+
 namespace proj
 {
 namespace
@@ -18,8 +24,8 @@ namespace
 
 constexpr std::uint8_t kBme280Address = 0x76U;
 
-constinit VendorI2cBus         g_sensor_bus{kBme280Address};
-constinit Bme280<VendorI2cBus> g_barometer{g_sensor_bus};
+PROJ_CONSTINIT VendorI2cBus g_sensor_bus{kBme280Address};
+PROJ_CONSTINIT Bme280<VendorI2cBus> g_barometer{g_sensor_bus};
 
 } // namespace
 } // namespace proj

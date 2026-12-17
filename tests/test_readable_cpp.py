@@ -257,6 +257,66 @@ class ReadableCppTest(unittest.TestCase):
             self.assertIn("probe.c:5:", proc.stdout)
             self.assertNotIn("probe.c:6:", proc.stdout)
 
+    def test_template_scope_fnptr_return_and_unnamed_param(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            put(root, "api.hpp",
+                "#pragma once\n"
+                "struct Alpha {\n"
+                "    /// @brief Handle a value.\n"
+                "    /// @param value Input.\n"
+                "    template <class T> void handle(T value) { (void)value; }\n"
+                "};\n"
+                "struct Beta {\n"
+                "    template <class T> void handle(T value) { (void)value; }\n"
+                "};\n"
+                "struct Runner {\n"
+                "    /// @brief Run the runner.\n"
+                "    int main() { return 0; }\n"
+                "};\n"
+                "/// @brief Return callback.\n"
+                "void (*getHandler(void))(void);\n"
+                "/// @brief Return callback reference.\n"
+                "void (&getHandlerRef(void))(void);\n"
+                "/// @brief Trailing void pointer.\n"
+                "auto getRawPtr(void) -> void *;\n"
+                "/// @brief Trailing pure void.\n"
+                "auto doNothing(void) -> void;\n"
+                "/// @brief Pure void.\n"
+                "void plainVoid(void);\n"
+                "/// @brief Double the input.\n"
+                "/// @return Doubled value.\n"
+                "int doubleValue(int);\n")
+            put(root, "unit.cpp",
+                '#include "api.hpp"\n'
+                "void plainVoid(void) {}\n"
+                "auto doNothing(void) -> void {}\n"
+                "auto getRawPtr(void) -> void * { return nullptr; }\n"
+                "void (*getHandler(void))(void) { return nullptr; }\n"
+                "void (&getHandlerRef(void))(void) { return plainVoid; }\n"
+                "int doubleValue(int value) { return value * 2; }\n")
+            put(root, "compile_commands.json", json.dumps([
+                {"directory": tmp, "file": "unit.cpp", "command": "clang++ -std=c++17 -c unit.cpp"}]))
+            put(root, "style-gate.json", json.dumps({
+                "version": 1, "llvm_major": 23, "style": "project",
+                "compile_commands": "compile_commands.json",
+                "cpp": ["unit.cpp"], "doc_headers": ["api.hpp"], "doxygen": True,
+            }))
+            put(root, ".clang-format", "BasedOnStyle: LLVM\n")
+            put(root, ".clang-tidy", "Checks: '-*,readability-identifier-naming'\n"
+                "CheckOptions:\n  readability-identifier-naming.MacroDefinitionCase: UPPER_CASE\n")
+            run("clang-format", "-i", root / "unit.cpp", cwd=root)
+            proc = self.gate(root)
+            self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+            self.assertIn("missing Doxygen block for handle", proc.stdout)
+            self.assertIn("missing @return for main", proc.stdout)
+            self.assertIn("missing @return for getHandler", proc.stdout)
+            self.assertIn("missing @return for getHandlerRef", proc.stdout)
+            self.assertIn("missing @return for getRawPtr", proc.stdout)
+            self.assertNotIn("doNothing", proc.stdout)
+            self.assertNotIn("plainVoid", proc.stdout)
+            self.assertIn("missing @param value for doubleValue", proc.stdout)
+
     def test_doxygen_defaults_to_enabled(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

@@ -56,6 +56,10 @@ template <class Ops> class DmaRxLease
     [[nodiscard]] etl::span<const std::uint8_t>
     complete () noexcept
     {
+        if (nullptr == ops_)
+        {
+            return {};
+        }
         ops_->invalidate_dcache(buffer_);
         ops_ = nullptr;
         return buffer_;

@@ -26,7 +26,8 @@ jobs:
           submodules: recursive
       - name: Configure real compilation database
         run: cmake --preset <analysis-preset> -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
-      - name: Layering (ARCH-001..006)
+      # arch_lint.py 仅适用于 MCU 分层目录（mcu-baremetal / mcu-rtos）；其他 profile 请删除此步。
+      - name: Layering (ARCH-001..006, MCU only)
         run: python3 "$SKILL_DIR/scripts/arch_lint.py" .
       # style-gate.json: 显式 c/cpp/cpp_headers 范围，空集不回退全仓。
       # C 调 BARR-C；C++ 布局/命名由所选配置与真实数据库检查（CPPF-001/002）。
@@ -39,8 +40,12 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - name: Install Ceedling
-        run: sudo gem install ceedling -v "$CEEDLING_VERSION"
+        with:
+          submodules: recursive
+      - name: Install Ceedling and CppUTest
+        run: |
+          sudo gem install ceedling -v "$CEEDLING_VERSION"
+          sudo apt-get update && sudo apt-get install -y cmake ninja-build libcpputest-dev
       - name: C unit tests (Ceedling, TEST-001/TEST-002)
         run: ceedling test:all
       - name: C++ unit tests (CppUTest via CMake)
@@ -57,8 +62,10 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y gcc-arm-none-eabi cmake ninja-build
       - name: Build
         run: cmake --preset <target-preset> && cmake --build --preset <target-preset>
-      - name: Forbidden runtime and size budget (CPP-001..009, TEST-004)
+      - name: Forbidden runtime and size budget (CPP-001..009; TEST-004 diff requires baseline ELF)
         run: python3 "$SKILL_DIR/scripts/cpp_cost.py" check <build/app.elf> --tier <T1> --budget <budget.json>
+      # 有基线 ELF 时追加 A/B 尺寸增量（TEST-004）：
+      # - run: python3 "$SKILL_DIR/scripts/cpp_cost.py" diff <baseline/app.elf> <build/app.elf> --top 20
       - uses: actions/upload-artifact@v4
         with:
           name: firmware

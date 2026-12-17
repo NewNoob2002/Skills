@@ -1,6 +1,6 @@
-# ISR、RTOS 与 DMA 设计（`mcu-baremetal` / `mcu-rtos`）
+# ISR、RTOS 与 DMA 设计（`mcu-baremetal` / `mcu-rtos` / `esp-idf`）
 
-基于 rovinax/embedded-skills（MIT）的 `embedded-isr-design` 与 `embedded-rtos-design`，结合 brunofbloq 的并发护栏与 BARR-C 6.4/6.5 修订。修订点见 §7。
+基于 rovinax/embedded-skills（MIT）的 `embedded-isr-design` 与 `embedded-rtos-design`，结合 brunofbloq 的并发护栏与 BARR-C 6.4/6.5 修订。修订点见 §7。ESP-IDF 的 SMP 自旋锁、字节单位栈深与 IRAM/cache 约束以 [platforms/esp-idf.md](../platforms/esp-idf.md) §3–§4 为准。
 
 ## 1. ISR：只捕获事件，不处理业务
 

@@ -29,13 +29,15 @@
 <单元测试>      # 例：ceedling test:all
 <覆盖率>        # 例：ceedling gcov:all
 <规范检查>      # 例：git ls-files -z 'module/*.[ch]' | xargs -0 -r sh "$SKILL_DIR/scripts/barrc/check.sh"
-<架构检查>      # 例：python3 <skill>/scripts/arch_lint.py .
+<风格与文档>    # 例：python3 "$SKILL_DIR/scripts/style_gate.py" --root . --manifest style-gate.json
+<架构检查>      # 例：python3 "$SKILL_DIR/scripts/arch_lint.py" .
+<开销门禁>      # 例：python3 "$SKILL_DIR/scripts/cpp_cost.py" check build/app.elf --tier T1
 <size/map>      # 例：arm-none-eabi-size build/app.elf
 ```
 
 ## 项目特有规则（覆盖技能默认值）
 
-- 代码规范基线：`<BARR-C:2018 | Zephyr | Linux kernel>`；偏离记录：`<docs/deviations.md>`
+- 代码规范基线：`<BARR-C:2018 | Zephyr | ESP-IDF | Linux kernel>`；偏离记录：`<docs/deviations.md>`
 - 生成代码目录（不重排、不格式化）：`<platform/stm32g4/>`、`<middleware/>`
 - 动态内存：`<初始化后禁止>`
 

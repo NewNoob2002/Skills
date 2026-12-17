@@ -15,7 +15,7 @@
 
 ## 步骤
 
-1. 确定 profile 和适用规则：读取 `profiles/<id>.yaml`，从 `standards/rules.yaml` 中筛出 `profiles` 含该 profile 或 `all` 的条目。
+1. 确定 profile 和适用规则：读取 `profiles/<id>.yaml`，从 `standards/rules.yaml` 中筛出 `profiles` 含该 profile 或 `all`、`lang` 匹配改动语言且 `when` 条件成立的条目。
 2. 运行机械门禁（能跑的都跑），记录命令与退出码。
 3. 阅读改动本身及其调用方和被调用方，不能只看 diff 行。
 4. 逐项过 review-checklist 的 A 节、对应 profile 的那一节；涉及 C++ 时再过 F 节。
@@ -33,6 +33,7 @@
 
 ## 通过与失败
 
-- **PASS**：没有 `mandatory` 违规，机械门禁没有新增 FAIL。
+- **PASS**：没有 `mandatory` 违规，机械门禁没有新增 FAIL，且审查者满足角色分离要求。
 - **FAIL**：存在 `mandatory` 违规或门禁 FAIL。
+- **BLOCKED**：审查与实现属于同一角色步骤、缺少独立审查者（见 [workflow.md](workflow.md) §7），或关键门禁因环境缺失无法验证且影响判定。
 - 未执行的门禁单独列为 `NOT_RUN` 并写明原因；审查结论中注明哪些部分没有验证。

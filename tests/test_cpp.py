@@ -65,6 +65,26 @@ class CppCostParseTest(unittest.TestCase):
                                      {"flash_max": 11, "ram_max": 100})
         self.assertEqual(over, [{"metric": "flash", "actual": 12, "max": 11}])
 
+    def test_parse_size_bad_number_raises_tool_error(self):
+        with self.assertRaises(self.mod.ToolError):
+            self.mod.parse_berkeley_size("text data bss\nnot_a_num 8 40\n")
+
+    def test_classify_platform_symbols_and_placement_new(self):
+        hits = self.mod.classify({
+            "pvPortMalloc", "heap_caps_malloc", "heap_caps_get_free_size",
+            "__aeabi_unwind_cpp_pr0", "__d_vfprintf",
+            "operator new(unsigned int, void*)",
+            "operator new(unsigned long, void*, int)",
+        })
+        self.assertIn("heap", hits)
+        self.assertIn("pvPortMalloc", hits["heap"])
+        self.assertIn("heap_caps_malloc", hits["heap"])
+        self.assertNotIn("heap_caps_get_free_size", hits["heap"])
+        self.assertNotIn("operator new(unsigned int, void*)", hits["heap"])
+        self.assertIn("operator new(unsigned long, void*, int)", hits["heap"])
+        self.assertIn("exceptions", hits)
+        self.assertIn("stdio_format", hits)
+
     def test_missing_file_is_tool_error(self):
         proc = subprocess.run([sys.executable, "-I", str(COST), "check", "/nonexistent.elf", "--tier", "T1"],
                               capture_output=True, text=True, check=False)
@@ -126,6 +146,12 @@ class CppCostElfTest(unittest.TestCase):
             self.assertNotEqual(proc.returncode, 0)
             self.assertRegex(proc.stdout, r"a1_baseline_cpp +BUILD/LINK FAIL")
             self.assertRegex(proc.stdout, r"a0_baseline_c +.*N/A")
+
+    def test_flags_after_subcommand(self):
+        proc = subprocess.run([sys.executable, "-I", str(COST), "check", self.elf["base"],
+                               "--tier", "T0", "--json"], capture_output=True, text=True, check=False)
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        self.assertEqual(json.loads(proc.stdout)["result"], "PASS")
 
     def test_baseline_passes_t0(self):
         code, report = self.check("base", "T0")

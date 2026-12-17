@@ -1,6 +1,6 @@
 # MCU 固件架构（`mcu-baremetal` / `mcu-rtos`）
 
-基于 rovinax/embedded-skills（MIT）的 `embedded-architecture` 与 `embedded-driver-design`，按 BARR-C 与实际工程做了修订，修订点见 §8。Zephyr 与 Linux profile **不适用**本文件的目录结构，见 §6。
+基于 rovinax/embedded-skills（MIT）的 `embedded-architecture` 与 `embedded-driver-design`，按 BARR-C 与实际工程做了修订，修订点见 §8。Zephyr、ESP-IDF 与 Linux profile **不适用**本文件的目录结构，见 §6。
 
 ## 1. 原则
 
@@ -17,6 +17,8 @@ project/
 │   ├── bus/      # 总线驱动：实现 interface/ 中的总线契约（可用 platform/）
 │   └── device/   # 器件驱动：icm42688/ w25q/，只依赖总线接口
 ├── bsp/          # 板级映射：把接口绑定到具体外设/引脚
+├── osal/         # RTOS 原语包装（如 os_mutex.hpp），仅 app 可直接包含，注入给 module
+├── lib/          # 公共无硬件工具/容器（shared，不豁免禁止头）
 ├── platform/     # 厂商代码：platform/<target>/{core,hal,cmsis,startup,linker}
 ├── middleware/   # 第三方：freertos/ lwip/ fatfs/ usb/
 ├── docs/
@@ -32,13 +34,16 @@ project/
 
 | 层 | 可以依赖 | 禁止 |
 | --- | --- | --- |
-| `app` | module, interface, bsp, driver, middleware | HAL、寄存器、厂商设备头 |
-| `module` | interface, 其他 module 的公共头 | HAL、CMSIS、寄存器、RTOS 头、bsp、platform |
-| `interface` | interface, 标准头 | 一切实现 |
-| `driver/device` | interface | HAL、platform、寄存器 |
-| `driver/bus`、`bsp` | interface, platform, middleware | app, module |
+| `app` | module, interface, bsp, osal, driver/bus, driver/device, middleware | HAL、寄存器、厂商设备头、platform |
+| `module` | interface, 其他 module 的公共头 | HAL、CMSIS、寄存器、RTOS 头、bsp、osal、platform |
+| `interface` | interface, 标准头 | 一切实现、RTOS 头 |
+| `driver/device` | interface | HAL、platform、寄存器、RTOS 头 |
+| `driver/bus` | interface, platform, middleware | app, module, driver/device |
+| `bsp` | interface, driver/bus, driver/device, platform, middleware | app, module |
+| `osal` | interface, platform, middleware | app, module |
 | `platform` | platform | 其他所有层 |
 | `middleware` | middleware, platform | app, module |
+| `shared`（`common/`、`util/`、`utils/`、`lib/`） | 供各层包含的纯工具头 | 不豁免调用方的 `forbid_includes`（厂商/RTOS 头） |
 
 说明：
 
@@ -87,6 +92,7 @@ typedef struct
 ## 6. 非 MCU profile 的对应关系
 
 - **Zephyr**：设备模型（`DEVICE_DT_DEFINE`、`DEVICE_API`）、devicetree 与 Kconfig 已经提供接口/BSP 层。不要在 Zephyr 设备 API 之上再造一层 `spi_if_t`；业务模块直接依赖 Zephyr 驱动 API 或子系统 API，板级差异放在 overlay 与 Kconfig。
+- **ESP-IDF**：按 IDF 组件模型（`components/` + `idf_component_register`）组织，硬件访问经 IDF 驱动 API，架构差异按 Xtensa/RISC-V 文件与 `SOC_*` 宏隔离（见 [platforms/esp-idf.md](../platforms/esp-idf.md)）；不强套 `bsp/`/`platform/` 目录，但器件驱动仍应保持实例上下文结构体、避免文件级全局状态（`ARCH-007`）。
 - **Linux kernel**：遵循子系统框架（platform driver、regmap、IIO、input、net 等），不发明私有抽象层。
 - **Linux userspace**：硬件访问集中在一个适配层（字符设备、`libgpiod`、`spidev`、`i2c-dev`、sysfs/IIO），业务逻辑与之隔离以便 host 测试。
 

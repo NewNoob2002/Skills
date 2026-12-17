@@ -24,21 +24,23 @@ from pathlib import Path
 
 # 符号类别：匹配 `nm -C` 的反修饰名。
 SYMBOL_CLASSES = {
-    "exceptions": (r"^(?:__cxa_throw|__cxa_begin_catch|__cxa_end_catch|__cxa_allocate_exception"
-                   r"|__gxx_personality_v0|_Unwind_RaiseException|_Unwind_Resume)$",
+    "exceptions": (r"^(?:__cxa_throw|__cxa_rethrow|__cxa_begin_catch|__cxa_end_catch|__cxa_allocate_exception"
+                   r"|__gxx_personality_v0|__aeabi_unwind_cpp_pr[012]|_Unwind_RaiseException|_Unwind_Resume)$",
                    "C++ 异常运行时（unwinder、personality）"),
     "rtti": (r"^typeinfo (?:name )?for ", "RTTI 类型信息"),
     "heap": (r"^(?:malloc|_malloc_r|free|_free_r|calloc|_calloc_r|realloc|_realloc_r|_sbrk|_sbrk_r"
-             r"|operator new(?:\[\])?\(.*\)|operator delete(?:\[\])?\(.*\))$",
+             r"|pvPortMalloc|vPortFree|k_malloc|k_heap_alloc"
+             r"|heap_caps_(?:malloc|calloc|realloc|aligned_alloc|aligned_calloc|free)(?:_default|_prefer|_base)?"
+             r"|operator new(?:\[\])?\((?!unsigned (?:int|long), void\*\)).*\)|operator delete(?:\[\])?\(.*\))$",
              "堆分配（malloc/new）"),
     "static_dtor": (r"^(?:__cxa_atexit|__aeabi_atexit|atexit|__register_exitproc)$",
                     "静态对象析构/atexit 注册"),
     "local_static_guard": (r"^__cxa_guard_(?:acquire|release|abort)$", "函数局部静态的线程安全 guard"),
-    "throw_helpers": (r"^std::__throw_", "libstdc++ 抛异常辅助函数（-fno-exceptions 下仍可能被链接）"),
+    "throw_helpers": (r"^std::(?:__1::)?__throw_", "libstdc++/libc++ 抛异常辅助函数（-fno-exceptions 下仍可能被链接）"),
     "stdio_format": (r"^(?:_v?fprintf_r|_svfprintf_r|_vfiprintf_r|_svfiprintf_r|_printf_i|_printf_float"
-                     r"|vfprintf|vsnprintf|_vsnprintf_r|printf|sprintf|snprintf|_vfprintf_r)$",
+                     r"|__[di]_vfprintf|vfprintf|vsnprintf|_vsnprintf_r|fprintf|vprintf|vsprintf|printf|sprintf|snprintf)$",
                      "printf 族格式化"),
-    "iostream": (r"^std::(?:basic_ostream|basic_istream|basic_ios|ios_base)\b", "iostream"),
+    "iostream": (r"^std::(?:__1::)?(?:basic_ostream|basic_istream|basic_ios|ios_base)\b", "iostream"),
     "atomic_libcall": (r"^__atomic_(?:fetch_\w+|load|store|exchange|compare_exchange|\w+_fetch)_\d+$",
                        "非 lock-free 原子的库调用"),
 }
@@ -90,7 +92,10 @@ def parse_berkeley_size(text):
     rows = [line.split() for line in text.strip().splitlines() if line.strip()]
     if len(rows) < 2 or len(rows[-1]) < 3:
         raise ToolError(f"unexpected size output: {text[:200]!r}")
-    text_sz, data_sz, bss_sz = (int(v) for v in rows[-1][:3])
+    try:
+        text_sz, data_sz, bss_sz = (int(v) for v in rows[-1][:3])
+    except ValueError as exc:
+        raise ToolError(f"unexpected size output: {text[:200]!r}") from exc
     return {"text": text_sz, "data": data_sz, "bss": bss_sz,
             "flash": text_sz + data_sz, "ram": data_sz + bss_sz}
 
@@ -234,14 +239,20 @@ def cmd_diff(args):
 
 
 def main(argv=None):
+    def add_common(p, suppress=False):
+        default = argparse.SUPPRESS if suppress else None
+        p.add_argument("--prefix", default=default, help="工具前缀，例如 arm-none-eabi- 或 riscv32-unknown-elf-")
+        p.add_argument("--nm", default=default, help="nm 可执行文件")
+        p.add_argument("--size", default=default, help="size 可执行文件")
+        p.add_argument("--json", action="store_true",
+                       default=argparse.SUPPRESS if suppress else False, help="输出 JSON")
+
     parser = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
-    parser.add_argument("--prefix", help="工具前缀，例如 arm-none-eabi- 或 riscv32-unknown-elf-")
-    parser.add_argument("--nm", help="nm 可执行文件")
-    parser.add_argument("--size", help="size 可执行文件")
-    parser.add_argument("--json", action="store_true", help="输出 JSON")
+    add_common(parser, suppress=False)
     sub = parser.add_subparsers(dest="command", required=True)
 
     p_check = sub.add_parser("check", help="禁用符号与段预算检查")
+    add_common(p_check, suppress=True)
     p_check.add_argument("elf")
     p_check.add_argument("--tier", required=True, choices=sorted(TIER_POLICY))
     p_check.add_argument("--allow", action="append", default=[], metavar="CLASS",
@@ -249,6 +260,7 @@ def main(argv=None):
     p_check.add_argument("--budget", help=f"预算 JSON，键：{', '.join(BUDGET_KEYS)}")
 
     p_diff = sub.add_parser("diff", help="两个 ELF 的尺寸增量")
+    add_common(p_diff, suppress=True)
     p_diff.add_argument("base")
     p_diff.add_argument("new")
     p_diff.add_argument("--top", type=int, default=20)

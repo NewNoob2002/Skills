@@ -34,7 +34,9 @@ target_include_directories(host_tests PRIVATE
 target_include_directories(host_tests SYSTEM PRIVATE ${ETL_INCLUDE_DIR} ${PROJ_SDK_INCLUDE_DIRS})
 # 与目标机相同的严格告警，捕获可移植性问题；主机测试不强制 -fno-exceptions（CppUTest 自身可能使用）。
 target_compile_options(host_tests PRIVATE -Wall -Wextra -Wpedantic -Wshadow -Wconversion
-  -Wold-style-cast -Wnon-virtual-dtor -Werror -fsanitize=address,undefined)
+  -Wsign-conversion -Wold-style-cast -Wnon-virtual-dtor -Woverloaded-virtual -Wcast-align
+  -Wdouble-promotion -Wfloat-equal -Wnull-dereference -Wimplicit-fallthrough -Wundef
+  -Werror -fsanitize=address,undefined)
 target_link_options(host_tests PRIVATE -fsanitize=address,undefined)
 target_link_libraries(host_tests PRIVATE ${PROJ_CPPUTEST_LIBS})
 

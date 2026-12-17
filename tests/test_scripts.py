@@ -114,6 +114,27 @@ class ArchLintTest(unittest.TestCase):
             self.assertIn(("module/motor/motor.cpp", "hal_call"), kinds)
             self.assertIn(("module/motor/motor.cpp", "register_access"), kinds)
 
+    def test_angle_include_digit_separators_and_string_comment(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.make_clean_repo(tmp)
+            write(tmp, "middleware/lwip/errno.h", "/* lwip errno */\n")
+            write(tmp, "driver/device/sensor_dev.h", "/* device header */\n")
+            write(tmp, "module/motor/motor.cpp",
+                  '#include <errno.h>\n'
+                  '#include <sensor_dev.h>\n'
+                  'static const char * kRaw = R"( " /* )";\n'
+                  '#include "stm32g4xx_hal.h"\n'
+                  "void run(int dt) { if (dt > 1'000) { HAL_Delay(1'000); } }\n")
+            code, out, _ = run(ARCH_LINT, tmp, "--json")
+            self.assertEqual(code, 1, out)
+            violations = json.loads(out)["violations"]
+            kinds = [v["kind"] for v in violations]
+            details = " ".join(v["detail"] for v in violations)
+            self.assertNotIn("errno.h", details)
+            self.assertIn("sensor_dev.h", details)
+            self.assertIn("hal_call", kinds)
+            self.assertIn("stm32g4xx_hal.h", details)
+
     def test_unmapped_repo_is_not_a_pass(self):
         with tempfile.TemporaryDirectory() as tmp:
             write(tmp, "src/main.c", "int main(void) { return 0; }\n")
@@ -201,6 +222,36 @@ class DetectProfileTest(unittest.TestCase):
             report = self.detect(tmp)
             self.assertEqual(report["suggested"], "mcu-baremetal")
             self.assertEqual(report["resource_tier"]["suggested"], "T0")
+
+    def test_t1_t2_lower_tier_rule_and_profile_precedence(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            write(tmp, "startup_stm32f407xx.s")
+            write(tmp, "STM32F407VG.ld", "MEMORY\n{\n  FLASH (rx) : ORIGIN = 0x08000000, LENGTH = 1M\n"
+                                         "  RAM (xrw) : ORIGIN = 0x20000000, LENGTH = 128K\n}\n")
+            report = self.detect(tmp)
+            self.assertEqual(report["resource_tier"]["suggested"], "T1")
+        with tempfile.TemporaryDirectory() as tmp:
+            write(tmp, "startup_flash_only.s")
+            write(tmp, "flash_only.ld", "MEMORY\n{\n  FLASH (rx) : ORIGIN = 0x08000000, LENGTH = 2M\n}\n")
+            self.assertEqual(self.detect(tmp)["resource_tier"]["suggested"], "T1")
+        with tempfile.TemporaryDirectory() as tmp:
+            write(tmp, "app/CMakeLists.txt", "find_package(Zephyr REQUIRED)\n")
+            write(tmp, "app/prj.conf", "CONFIG_GPIO=y\n")
+            write(tmp, "include/cmsis_os2.h")
+            write(tmp, "linker/app.ld")
+            write(tmp, "cmake/arm.cmake", "set(CMAKE_C_COMPILER arm-none-eabi-gcc)\n")
+            report = self.detect(tmp)
+            self.assertEqual(report["suggested"], "zephyr")
+            self.assertNotIn("mcu-baremetal", {c["profile"] for c in report["candidates"]})
+        with tempfile.TemporaryDirectory() as tmp:
+            write(tmp, "CMakeLists.txt", "include($ENV{IDF_PATH}/tools/cmake/project.cmake)\n")
+            write(tmp, "components/a/CMakeLists.txt", "idf_component_register(SRCS \"a.c\")\n")
+            write(tmp, "include/FreeRTOSConfig.h")
+            write(tmp, "linker/esp.ld")
+            write(tmp, "cmake/esp.cmake", "set(CMAKE_C_COMPILER riscv32-esp-elf-gcc)\n")
+            report = self.detect(tmp)
+            self.assertEqual(report["suggested"], "esp-idf")
+            self.assertEqual({c["profile"] for c in report["candidates"]}, {"esp-idf"})
 
     def test_kernel_has_no_cpp_tier(self):
         with tempfile.TemporaryDirectory() as tmp:

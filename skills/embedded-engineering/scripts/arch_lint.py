@@ -25,13 +25,24 @@ DEFAULT_CONFIG = Path(__file__).resolve().parent.parent / "assets" / "arch_layer
 # C 与 C++ 源文件、头文件、模板实现文件都参与分层检查。
 SOURCE_SUFFIXES = {".c", ".h", ".cpp", ".hpp", ".cc", ".hh", ".cxx", ".hxx", ".ipp", ".inl"}
 INCLUDE_RE = re.compile(r'^\s*#\s*include\s*([<"])([^>"]+)[>"]', re.MULTILINE)
-# 注释与字符串替换为等长空白，保留换行以便行号仍然准确。
+# 标准库/POSIX 单段头文件集合：尖括号包含这些头时不按 basename 回退到项目内同名头（如 middleware/lwip/errno.h）。
+STD_HEADERS = {
+    "assert.h", "complex.h", "ctype.h", "errno.h", "fenv.h", "float.h", "inttypes.h", "iso646.h",
+    "limits.h", "locale.h", "math.h", "setjmp.h", "signal.h", "stdalign.h", "stdarg.h",
+    "stdatomic.h", "stdbool.h", "stdckdint.h", "stddef.h", "stdint.h", "stdio.h", "stdlib.h",
+    "stdnoreturn.h", "string.h", "tgmath.h", "threads.h", "time.h", "uchar.h", "wchar.h", "wctype.h",
+    "unistd.h", "fcntl.h", "pthread.h", "termios.h", "poll.h", "dirent.h", "dlfcn.h", "netdb.h",
+}
+# 注释与字符串替换为等长空白，保留换行以便行号仍然准确；排除 C++14 数字分隔符（如 1'000）。
 COMMENT_OR_STRING_RE = re.compile(
-    r'//[^\n]*|/\*.*?\*/|"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])*\'',
+    r'//[^\n]*|/\*.*?\*/|R"([^\s()\\]{0,16})\(.*?\)\1"|"(?:\\.|[^"\\\n])*"|(?<![0-9A-Za-z_])\'(?:\\.|[^\'\\\n])*\'',
     re.DOTALL,
 )
-# 只去注释（保留字符串），用于扫描 #include "x.h"。
-COMMENT_RE = re.compile(r'//[^\n]*|/\*.*?\*/', re.DOTALL)
+# 只去注释与原始字符串（保留普通字符串，避免影响 #include "x.h"，同时防止 "/*" 或 raw string 吞掉后续 #include）。
+COMMENT_OR_KEEP_STRING_RE = re.compile(
+    r'//[^\n]*|/\*.*?\*/|R"([^\s()\\]{0,16})\(.*?\)\1"|"(?:\\.|[^"\\\n])*"|(?<![0-9A-Za-z_])\'(?:\\.|[^\'\\\n])*\'',
+    re.DOTALL,
+)
 
 
 def blank_out(match):
@@ -44,7 +55,12 @@ def strip_comments_and_strings(text):
 
 
 def strip_comments(text):
-    return COMMENT_RE.sub(blank_out, text)
+    def repl(match):
+        tok = match.group(0)
+        if tok.startswith("//") or tok.startswith("/*") or tok.startswith('R"'):
+            return re.sub(r"[^\n]", " ", tok)
+        return tok
+    return COMMENT_OR_KEEP_STRING_RE.sub(repl, text)
 
 
 def glob_match(rel_path, patterns):
@@ -119,7 +135,16 @@ def submodule_of(rel_path, layer):
     for pattern in layer["globs"]:
         if pattern.endswith("/**"):
             prefix = pattern[:-3]
-            if rel_path.startswith(prefix + "/"):
+            if prefix.startswith("**/"):
+                needle = "/" + prefix[3:] + "/"
+                padded = "/" + rel_path
+                pos = padded.find(needle)
+                if pos != -1:
+                    base = padded[1:pos + len(needle) - 1]
+                    rest = padded[pos + len(needle):]
+                    head = rest.split("/", 1)[0]
+                    return f"{base}/{head}" if "/" in rest else f"{base}/{Path(head).stem}"
+            elif rel_path.startswith(prefix + "/"):
                 rest = rel_path[len(prefix) + 1:]
                 head = rest.split("/", 1)[0]
                 if "/" in rest:
@@ -128,8 +153,18 @@ def submodule_of(rel_path, layer):
     return rel_path
 
 
-def resolve_include(include, including_file, all_files, by_basename):
+def resolve_include(include, including_file, all_files, by_basename, angle=False):
     """返回项目内可能被包含的文件列表；为空表示外部头文件（SDK、标准库）。"""
+    if angle:
+        if include in all_files:
+            return [include]
+        if "/" in include:
+            suffix = "/" + include
+            return [c for c in by_basename.get(PurePosixPath(include).name, [])
+                    if c.endswith(suffix)]
+        if include in STD_HEADERS:
+            return []
+        return by_basename.get(include, [])
     including_dir = PurePosixPath(including_file).parent
     direct = str(PurePosixPath(os.path.normpath(str(including_dir / include))).as_posix())
     if direct in all_files:
@@ -139,6 +174,8 @@ def resolve_include(include, including_file, all_files, by_basename):
     candidates = by_basename.get(PurePosixPath(include).name, [])
     suffix = "/" + include
     exact = [c for c in candidates if c.endswith(suffix) or c == include]
+    if "/" in include:
+        return exact
     return exact or candidates
 
 
@@ -219,9 +256,10 @@ def lint(root, config):
         forbidden = expand_patterns(layer.get("forbid_includes", []), config)
         no_comments = strip_comments(text)
         for match in INCLUDE_RE.finditer(no_comments):
+            angle = match.group(1) == "<"
             include = match.group(2).strip()
             line = no_comments.count("\n", 0, match.start()) + 1
-            targets = resolve_include(include, rel, all_files, by_basename)
+            targets = resolve_include(include, rel, all_files, by_basename, angle=angle)
             target_layers = []
             if targets:
                 for target in targets:

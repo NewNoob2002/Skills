@@ -30,20 +30,39 @@ class IrqLock
 };
 
 /// etl::queue_spsc_isr 等组件要求的静态访问策略（TAccess::lock / unlock）。
-/// 不可嵌套：只用于 ETL 内部成对调用的短区间。
-struct IrqAccessPolicy
+/// 保存并恢复进入前的 PRIMASK，支持嵌套以及在已关中断上下文中安全成对调用。
+class IrqAccessPolicy
 {
+  public:
     static void
     lock () noexcept
     {
+        const std::uint32_t saved = __get_PRIMASK();
         __disable_irq();
+        if (0U == g_depth)
+        {
+            g_primask = saved;
+        }
+        ++g_depth;
     }
 
     static void
     unlock () noexcept
     {
-        __enable_irq();
+        if (0U == g_depth)
+        {
+            return;
+        }
+        --g_depth;
+        if (0U == g_depth)
+        {
+            __set_PRIMASK(g_primask);
+        }
     }
+
+  private:
+    inline static std::uint32_t g_primask{0U};
+    inline static std::uint32_t g_depth{0U};
 };
 
 } // namespace proj

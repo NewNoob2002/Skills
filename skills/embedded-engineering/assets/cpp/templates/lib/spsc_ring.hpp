@@ -18,7 +18,8 @@ namespace proj
 
 template <class T, std::size_t Capacity> class SpscRing
 {
-    static_assert((Capacity & (Capacity - 1U)) == 0U, "Capacity must be a power of two");
+    static_assert((Capacity > 0U) && ((Capacity & (Capacity - 1U)) == 0U),
+                  "Capacity must be a non-zero power of two");
     static_assert(Capacity <= 0x80000000U, "Capacity must fit the 32-bit index arithmetic");
     static_assert(std::atomic<std::uint32_t>::is_always_lock_free,
                   "SpscRing needs lock-free 32-bit atomics; use etl::queue_spsc_isr instead");

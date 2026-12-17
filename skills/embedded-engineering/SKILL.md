@@ -49,7 +49,7 @@ metadata:
 
 **平台问答也按规则回答**：题目中的平台决定该问题的 profile，不以沙箱示例工程覆盖它。Zephyr 驱动缓冲区按 `ZEP-007` 不用 malloc/通用堆；先说明约束，再给每实例静态缓冲区或固定块池方案，不能用“可以，但不推荐”替代强制规则（见 [Zephyr](references/platforms/zephyr.md) §3）。
 
-**规则优先级**（高 → 低）：运行时/授权限制 → 项目显式规则（`AGENTS.md`、`CLAUDE.md`、既有 `.clang-format`、MISRA 偏离记录）→ 目标生态官方规范（Zephyr/Linux，**向上游提交时强制**）→ BARR-C → 分层架构规则 → 本工作流默认值。冲突的详细裁决见 [profiles.md](references/profiles.md)。
+**规则优先级**（高 → 低）：运行时/授权限制 → 项目显式规则（`AGENTS.md`、`CLAUDE.md`、既有 `.clang-format`、MISRA 偏离记录）→ 目标生态官方规范（Zephyr/ESP-IDF/Linux，**向上游提交时强制**）→ BARR-C → 分层架构规则 → 本工作流默认值。冲突的详细裁决见 [profiles.md](references/profiles.md)。
 
 **项目常驻规则**：目标仓库没有 `AGENTS.md` 时，可按 `assets/AGENTS.md.template` 起草（芯片、SDK、命令、硬件授权范围只写已核实的事实，未知写 `UNKNOWN`），经用户确认后再放入仓库。
 

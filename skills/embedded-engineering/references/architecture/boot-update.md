@@ -1,6 +1,6 @@
 # 启动链与固件升级
 
-适用于 `mcu-baremetal`、`mcu-rtos`、`zephyr`。涉及 Flash 擦写、option bytes、读保护、安全启动配置的任何操作都属于硬件动作，必须先取得授权（`GEN-001`）。MCUboot 的行为以其官方文档与所用版本为准。
+适用于 `mcu-baremetal`、`mcu-rtos`、`zephyr`、`esp-idf`（ESP-IDF 的 OTA 分区与回滚细节另见 [platforms/esp-idf.md](../platforms/esp-idf.md) §7）。涉及 Flash 擦写、option bytes、读保护、安全启动配置的任何操作都属于硬件动作，必须先取得授权（`GEN-001`）。MCUboot 的行为以其官方文档与所用版本为准。
 
 ## 1. 启动链
 

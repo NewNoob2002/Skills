@@ -11,7 +11,8 @@
 | Profile | 安全核心（§2） | 格式/命名层（§3） | 门禁（§4） |
 | --- | --- | --- | --- |
 | `mcu-baremetal`、`mcu-rtos` | 全部 | 全部 | 全部 |
-| `linux-userspace` | 全部 | 项目未定义风格时采用 | 采用格式层时启用 |
+| `linux-userspace` | 全部 | 可选（项目未定义风格且团队选用时） | 采用格式层时启用 |
+| `esp-idf` | 仅与 ESP-IDF Style Guide 不冲突的条目（见 [profiles.md](../profiles.md) §3） | **不适用** | 只用平台构建告警；格式走 Astyle |
 | `zephyr`、`linux-kernel` | 仅与官方规范不冲突的条目（见 [profiles.md](../profiles.md) §3） | **不适用** | 只用编译告警；格式走官方工具 |
 
 ## 2. 安全核心（与格式无关）

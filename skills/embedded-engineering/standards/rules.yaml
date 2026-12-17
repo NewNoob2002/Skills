@@ -388,7 +388,7 @@ rules:
   - id: C-005
     title: "位运算符不作用于有符号操作数"
     level: mandatory
-    profiles: [mcu-baremetal, mcu-rtos, esp-idf]
+    profiles: [mcu-baremetal, mcu-rtos, linux-userspace, esp-idf]
     lang: [c]
     source: [barr-c]
     ref: references/c/barr-c.md §2
@@ -396,7 +396,7 @@ rules:
       method: auto
       tool: barrc_check
       coverage: partial
-      gap: "存在 compile_commands.json 时仅检查有编译命令的 .c 条目，.h 头文件不检查"
+      gap: "barrc_check 仅用于采用 BARR-C 的 MCU/userspace C（存在 compile_commands.json 时仅检查 .c）；esp-idf 与非 BARR-C 的 linux-userspace 改由平台 clang-tidy 或 review 验证"
 
   - id: C-006
     title: "比较与算术中不混用有符号与无符号"
@@ -427,7 +427,7 @@ rules:
       gap: "COMPILER_FLAGS.md 只启用 -Wfloat-equal 告警，没有全局 -Werror，默认配置下违规不会使构建失败；需在构建中加 -Werror=float-equal，或在 review 中检查告警输出"
 
   - id: C-008
-    title: "映射硬件寄存器或通信帧的结构体防止填充与位序变化，并用 static_assert(sizeof) 校验"
+    title: "映射硬件寄存器或通信帧的结构体防止填充与位序变化，并用编译期断言校验 sizeof（C11 用 static_assert/_Static_assert，C99 用负数组宏）"
     level: mandatory
     profiles: [mcu-baremetal, mcu-rtos, linux-userspace, esp-idf]
     lang: [c]
@@ -439,7 +439,7 @@ rules:
   - id: C-009
     title: "能写成函数就不用带参宏；带参宏整体与每个参数加括号、参数只用一次、不含控制转移"
     level: mandatory
-    profiles: [mcu-baremetal, mcu-rtos, esp-idf]
+    profiles: [mcu-baremetal, mcu-rtos, linux-userspace, esp-idf]
     lang: [c]
     source: [barr-c]
     ref: references/c/barr-c.md §2
@@ -447,7 +447,7 @@ rules:
       method: auto
       tool: barrc_check
       coverage: partial
-      gap: "clang-tidy 的 bugprone-macro-repeated-side-effects 只识别 ++/-- 副作用且跳过含 return/goto 的宏，也不检查宏是否可改为 inline 函数，需 review"
+      gap: "barrc_check 仅用于采用 BARR-C 的 MCU/userspace C；clang-tidy 的 bugprone-macro-repeated-side-effects 只识别 ++/-- 副作用且跳过含 return/goto 的宏，也不检查宏是否可改为 inline 函数，esp-idf 及非 BARR-C 代码需 review"
 
   - id: C-010
     title: "变量使用前初始化；尚无地址的指针初始化为 NULL"
@@ -581,7 +581,7 @@ rules:
       tool: barrc_check
       coverage: partial
       gap: "clang-format 无法断开的长行（超长 #include、超长单个标识符）不产生格式差异，check.sh 以退出码 0 放过；行宽 80 的这部分需 review"
-    conflicts: [ZEP-001, LNXK-001]
+    conflicts: [ZEP-001, LNXK-001, ESP-006]
 
   - id: CFMT-002
     title: "所有 if/else/for/while/do/switch 体加花括号，单语句也加"
@@ -611,7 +611,7 @@ rules:
       tool: barrc_check
       coverage: partial
       gap: "assets/barr-c/.clang-tidy 只配置了 GlobalVariablePrefix: g_ 与 GlobalPointerPrefix: gp_，局部指针 p_/pp_、布尔 b_、句柄 h_ 前缀及 gpp_ 组合均需 review"
-    conflicts: [LNXK-002]
+    conflicts: [LNXK-002, ESP-006]
 
   - id: CFMT-004
     title: "变量与常量比较时常量在左（NULL == p_buf）"
@@ -697,12 +697,13 @@ rules:
       method: review
 
   - id: ISR-004
-    title: "FreeRTOS 的 ISR 只用 FromISR API 并以 portYIELD_FROM_ISR 结束；CMSIS-RTOS2 在 ISR 中调用时超时必须为 0"
+    title: "FreeRTOS 的 ISR 只用 FromISR API 并以 portYIELD_FROM_ISR 结束；CMSIS-RTOS2 在 ISR 中调用带超时参数的 API 时超时必须为 0"
     level: mandatory
     profiles: [mcu-rtos, esp-idf]
     lang: [c, cpp]
     source: [freertos, cmsis-rtos2]
     ref: references/rtos/mcu-isr-rtos.md §3
+    when: "RTOS 为 FreeRTOS（含 ESP-IDF）或经 CMSIS-RTOS2 适配层"
     verify:
       method: review
 
@@ -713,6 +714,7 @@ rules:
     lang: [c, cpp]
     source: [freertos]
     ref: references/rtos/mcu-isr-rtos.md §3
+    when: "RTOS 为 FreeRTOS 且目标为 Cortex-M（NVIC）"
     verify:
       method: review
 
@@ -743,6 +745,7 @@ rules:
     lang: [c, cpp]
     source: [rovinax, freertos]
     ref: references/rtos/mcu-isr-rtos.md §4
+    when: "RTOS 为 FreeRTOS（含 ESP-IDF）或 CMSIS-RTOS2（ThreadX 用周期 TX_TIMER + 事件/信号量）"
     verify:
       method: review
 
@@ -764,6 +767,7 @@ rules:
     lang: [c, cpp]
     source: [rovinax, freertos]
     ref: references/rtos/mcu-isr-rtos.md §4
+    except: "T2 非 ISR/RT 路径经固定池或注入分配器按 CPP-003 审查；ESP-IDF Wi-Fi/BLE/lwIP 等协议栈内部动态分配按平台约束审查"
     verify:
       method: review
     cost: "RAM 在链接期全部占用，无法复用"
@@ -1144,7 +1148,7 @@ rules:
     lang: [c, cpp]
     source: [zephyr]
     ref: [references/platforms/zephyr.md §2, references/platforms/zephyr.md §3]
-    except: "驱动/内核/SYS_INIT 一律不使用动态内存；应用层经项目显式批准使用 k_heap/k_mem_slab 时，按 CPP-003 的 T2 条件（固定容量、初始化期、不扩容、非 ISR/RT）审查"
+    except: "驱动/内核/SYS_INIT 不使用 malloc/k_malloc/k_heap 通用堆分配（允许 K_MEM_SLAB_DEFINE 静态定长块池与每实例静态缓冲）；应用层经项目显式批准使用 k_heap 时，按 CPP-003 的 T2 条件（固定容量、初始化期、不扩容、非 ISR/RT）审查"
     verify:
       method: review
     conflicts: [CPP-003]
@@ -1390,13 +1394,13 @@ rules:
 
   # ---------------------------------------------------------------- TEST：测试与资源证据
   - id: TEST-001
-    title: "测试基线：MCU 的 C 用 Ceedling、C++ 用 CppUTest；Zephyr 用 ztest；内核用 KUnit/kselftest"
+    title: "测试基线：MCU 的 C 用 Ceedling、C++ 用 CppUTest；Zephyr 用 ztest；ESP-IDF 用 IDF Unity + pytest-embedded；内核用 KUnit/kselftest"
     level: mandatory
     profiles: [all]
     lang: [c, cpp]
     source: [skill]
     ref: references/profiles.md §5
-    except: "仅 mcu-* 与 linux-userspace 在项目已有测试框架时可沿用既有框架；zephyr 以 ztest + Twister 为准、linux-kernel 以 KUnit/kselftest 为准，既有的其他框架只能作为补充"
+    except: "仅 mcu-* 与 linux-userspace 在项目已有测试框架时可沿用既有框架；zephyr 以 ztest + Twister 为准、esp-idf 以 IDF Unity + pytest-embedded 为准、linux-kernel 以 KUnit/kselftest 为准，既有的其他框架（如纯逻辑 Ceedling/CppUTest）只能作为补充"
     verify:
       method: review
 
@@ -1407,6 +1411,7 @@ rules:
     lang: [c]
     source: [skill]
     ref: references/verification/ceedling.md §5
+    except: "esp-idf 主测试基线为 IDF Unity（test_apps/），纯逻辑 host 测试可用 Ceedling；linux-userspace 可沿用项目既有框架"
     verify:
       method: test
       tool: ceedling
@@ -1418,6 +1423,7 @@ rules:
     lang: [cpp]
     source: [skill]
     ref: [references/verification/ceedling.md §5, references/verification/cpp-testing.md §2]
+    except: "esp-idf 主测试基线为 IDF Unity（test_apps/），纯逻辑 host 测试可用 CppUTest；linux-userspace 可沿用项目既有框架"
     verify:
       method: test
       tool: cpputest
@@ -1651,7 +1657,7 @@ rules:
       tool: idf_astyle
       coverage: partial
       gap: "Astyle 只管格式；命名前缀、static 与 s_ 前缀、extern \"C\" 需 review；项目未配置 pre-commit 时只能 review"
-    conflicts: [C-016]
+    conflicts: [C-016, CFMT-001, CFMT-003]
 
   - id: ESP-007
     title: "OTA 使用至少两个 OTA 分区与 otadata，启用 CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE；新镜像自检通过后 esp_ota_mark_app_valid_cancel_rollback，失败 esp_ota_mark_app_invalid_rollback_and_reboot"
