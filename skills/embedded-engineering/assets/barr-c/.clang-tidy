@@ -36,6 +36,7 @@
 # ISR rules (6.5), float equality (5.4.b.iv: -Wfloat-equal), signed/unsigned
 # mixing (5.3.c: -Wsign-compare), cast comments (1.6.a).
 ---
+HeaderFilterRegex: '.*'
 Checks: >
   -*,
   readability-braces-around-statements,

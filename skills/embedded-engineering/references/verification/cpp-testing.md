@@ -57,7 +57,7 @@ build-host/host_tests -r2 -s        # 重复两次 + 随机顺序：暴露测试
 - `static_assert` 覆盖配置计算：波特率、分频、缓冲区大小与对齐、结构体布局、`is_always_lock_free`。
 - **负向编译测试**：断言非法配置必须编译失败，防止约束被意外放宽。
   - 做法：CMake `try_compile` 或脚本检查编译失败且输出含预期信息。
-  - 本技能的示例：`tests/cpp/neg_*.cpp`，包括波特率超差、不合规总线、ARMv6-M 上的 `SpscRing`、DMA 缓冲区未按 cache 行对齐。
+  - 负向编译用例包括波特率超差、不合规总线、ARMv6-M 上的 `SpscRing`、DMA 缓冲区未按 cache 行对齐。
 
 ## 5. 静态分析
 

@@ -28,7 +28,7 @@
 <构建>          # 例：cmake --preset release && cmake --build --preset release
 <单元测试>      # 例：ceedling test:all
 <覆盖率>        # 例：ceedling gcov:all
-<规范检查>      # 例：sh <skill>/scripts/barrc/check.sh $(git ls-files 'module/*.[ch]')
+<规范检查>      # 例：git ls-files -z 'module/*.[ch]' | xargs -0 -r sh "$SKILL_DIR/scripts/barrc/check.sh"
 <架构检查>      # 例：python3 <skill>/scripts/arch_lint.py .
 <size/map>      # 例：arm-none-eabi-size build/app.elf
 ```

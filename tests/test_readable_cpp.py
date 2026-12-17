@@ -199,6 +199,64 @@ class ReadableCppTest(unittest.TestCase):
             self.assertNotIn("-fno-rtti", commands)
             self.assertNotIn("linker_discard", (root / "build/build.ninja").read_text())
 
+    def test_documentation_only_scope(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            put(root, "api.h", "#pragma once\n")
+            manifest = {"version": 1, "doc_headers": ["api.h"], "compile_commands": "compile_commands.json"}
+            put(root, "style-gate.json", json.dumps(manifest))
+            self.assertEqual(self.gate(root).returncode, 2)
+            manifest["c_doc_only"] = ["unit.c"]
+            put(root, "style-gate.json", json.dumps(manifest))
+            put(root, "compile_commands.json", json.dumps([
+                {"directory": tmp, "file": "unit.c", "command": "clang -c unit.c"}]))
+            source = put(root, "unit.c", "long value;\n")
+            self.assertIn("api.h", self.gate(root).stderr)
+            source.write_text('#include "api.h"\nlong value;\n')
+            self.assert_ok(self.gate(root))
+            source.write_text('#include "api.h"\nlong read_value(void) { return 0; }\n')
+            self.assertEqual(self.gate(root).returncode, 1)
+            manifest["c"] = ["unit.c"]
+            put(root, "style-gate.json", json.dumps(manifest))
+            self.assertIn("overlaps", self.gate(root).stderr)
+
+    def test_special_members_and_runtime_const(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            make_mcu(root)
+            path = root / "cpp/brightness.hpp"
+            original = path.read_text()
+            path.write_text(original + "\nstruct Token\n{\n    Token() = default;\n    ~Token() = default;\n"
+                            "    Token(const Token&) = delete;\n    Token& operator=(const Token&) = delete;\n};\n")
+            run("clang-format", "-i", path)
+            self.assert_ok(self.gate(root))
+            probe = put(root, "probe.cpp", "int readValue(int input) { const int localValue = input; "
+                        "return localValue; }\n")
+            proc = run("clang-tidy", "--config-file=" + str(STYLE / ".clang-tidy"), probe, "--")
+            self.assert_ok(proc)
+            probe.write_text("int readValue(int input) { return input ^ 2; }\n")
+            proc = run("clang-tidy", "--config-file=" + str(STYLE / ".clang-tidy"), probe, "--")
+            self.assertIn("bugprone-", proc.stdout)
+
+    def test_barr_comments_and_line_numbers(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            check = SKILL / "scripts/barrc/check.sh"
+            shutil.copy(SKILL / "assets/barr-c/.clang-tidy", root)
+            header = "/** @brief Read status register. */\n/** auto short\n * long exit() goto */\n"
+            path = put(root, "probe.c", header + "int g_value; // register\n")
+            missing_fmt = run("sh", check, "probe.c", cwd=root)
+            self.assertNotEqual(missing_fmt.returncode, 0, missing_fmt.stdout + missing_fmt.stderr)
+            shutil.copy(SKILL / "assets/barr-c/.clang-format", root)
+            self.assert_ok(run("sh", check, "probe.c", cwd=root))
+            path.write_text(header + "register int x;\nlong y;\nlong z; // barr-c:allow\n")
+            self.assert_ok(run("clang-format", "-i", "--style=file", path, cwd=root))
+            proc = run("sh", check, "probe.c", cwd=root)
+            self.assertEqual(proc.returncode, 1)
+            self.assertIn("probe.c:4:", proc.stdout)
+            self.assertIn("probe.c:5:", proc.stdout)
+            self.assertNotIn("probe.c:6:", proc.stdout)
+
     def test_doxygen_defaults_to_enabled(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

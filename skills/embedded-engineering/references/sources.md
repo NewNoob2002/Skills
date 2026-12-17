@@ -7,7 +7,7 @@
 | Agent 工作流基础 | <https://github.com/brunofbloq/embedded-agent-skills> | 借鉴 architect/developer/qa 分工、两阶段架构门、证据级别、任务契约；**独立改写，未复制原文**（该仓库未声明许可证） | 未声明 |
 | MCU 架构规则参考 | <https://github.com/rovinax/embedded-skills> | 分层架构、驱动、ISR、RTOS 规则，按 BARR-C 与实际工程修订 | MIT |
 | C 代码规范基线 | BARR-C:2018 *Embedded C Coding Standard*，<https://barrgroup.com/embedded-c-coding-standard> | 规则编号与要点（意译） | 免费发布 |
-| BARR-C 门禁 | <https://github.com/netrinomike/barr-c>（Barr Group 官方 enforcement kit，`2018/`，commit `75bcc16`） | 原样附带 `.clang-format`、`.clang-tidy`、`.editorconfig`、`check.sh`、`COMPILER_FLAGS.md`、`CODE_GENERATION_POLICY.md` | MIT |
+| BARR-C 门禁 | <https://github.com/netrinomike/barr-c>（Barr Group 官方 enforcement kit，`2018/`，commit `75bcc16`） | 附带（本地调整 check.sh 的编译数据库、格式回退、注释过滤及 .clang-tidy 的头文件与符号检查） `.clang-format`、`.clang-tidy`、`.editorconfig`、`check.sh`、`COMPILER_FLAGS.md`、`CODE_GENERATION_POLICY.md` | MIT |
 | MCU 测试基线 | Ceedling <https://github.com/ThrowTheSwitch/Ceedling>（1.2.2），文档 `docs/` 与 mkdocs 站点 | 1.x 配置、命令、插件 | MIT |
 | Zephyr 规范 | <https://docs.zephyrproject.org/latest/contribute/style/code.html>、`/contribute/coding_guidelines/`、`/contribute/guidelines.html`、`/develop/test/ztest.html` | 风格、MISRA 子集、提交规则、ztest/Twister | Apache-2.0 文档 |
 | Linux 规范 | 内核树 `Documentation/process/coding-style.rst`、`submitting-patches.rst`、`coding-assistants.rst`、`generated-content.rst`；`Documentation/dev-tools/kunit/` | 风格、提交、AI 辅助规则、测试 | GPL-2.0 文档 |

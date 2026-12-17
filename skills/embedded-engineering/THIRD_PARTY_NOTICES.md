@@ -25,11 +25,12 @@ FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
 AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.```
+SOFTWARE.
+```
 
 ## Barr Group BARR-C enforcement kit
 
-assets/barr-c/ 与 scripts/barrc/check.sh 复制自 <https://github.com/netrinomike/barr-c>（2018/，commit 75bcc16）。唯一的本地修改：`assets/barr-c/.clang-tidy` 在 `hicpp-signed-bitwise` 之后增加 `bugprone-signed-bitwise`，因为 LLVM 23 的 clang-tidy 已移除 hicpp- 名称并静默忽略未知检查名，原配置在新版本上不会检查 5.3.b（2026-11-05 用 clang-tidy 23.1.4 验证）。许可证全文见 assets/barr-c/LICENSE。BARR-C 标准本身版权归 Barr Group 所有，本技能只引用规则编号并意译要点。
+assets/barr-c/ 与 scripts/barrc/check.sh 复制自 <https://github.com/netrinomike/barr-c>（2018/，commit 75bcc16）。本地修改包括 check.sh 的编译数据库支持、格式回退禁用与 Python 3 注释过滤，以及 .clang-tidy 的头文件诊断。另有兼容调整：`assets/barr-c/.clang-tidy` 在 `hicpp-signed-bitwise` 之后增加 `bugprone-signed-bitwise`，因为 LLVM 23 的 clang-tidy 已移除 hicpp- 名称并静默忽略未知检查名，原配置在新版本上不会检查 5.3.b（2026-11-05 用 clang-tidy 23.1.4 验证）。许可证全文见 assets/barr-c/LICENSE。BARR-C 标准本身版权归 Barr Group 所有，本技能只引用规则编号并意译要点。
 
 ## brunofbloq/embedded-agent-skills
 

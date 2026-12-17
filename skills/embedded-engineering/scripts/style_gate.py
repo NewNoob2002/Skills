@@ -177,6 +177,7 @@ def documented_functions(ast, directory, owned, translation_unit):
             return
         # 宏展开的声明不在此检查的证明范围内；人工审查。
         if (kind in FUNCTIONS and not node.get("isImplicit")
+                and not node.get("explicitlyDeleted") and not node.get("explicitlyDefaulted")
                 and "expansionLoc" not in loc and path in owned and "offset" in loc):
             key = node.get("mangledName") or (path, node.get("name"), node.get("type", {}).get("qualType"))
             # 不同翻译单元的内部链接函数不是同一个接口，不能共享文档证明。
@@ -200,13 +201,19 @@ def documented_functions(ast, directory, owned, translation_unit):
 
 
 def check_docs(root, entries, owned, major):
+    unseen = owned.difference(entries)
     records = []
     for path, (directory, args) in entries.items():
         compiler = tool("clang" if path.suffix == ".c" else "clang++", major)
-        proc = run([compiler, *ast_args(args)], cwd=directory)
+        proc = run([compiler, "-H", *ast_args(args)], cwd=directory)
         if proc.returncode:
             raise ConfigError(f"DOC-AST failed for {path}:\n{proc.stderr}")
         records.extend(documented_functions(parse_json(proc.stdout), directory, owned, path))
+        # 空头文件没有 AST 节点，按编译目录解析 Clang 的包含记录。
+        for include in re.findall(r"^\.+ (.+)$", proc.stderr, re.MULTILINE):
+            unseen.discard((directory / include).resolve())
+    if unseen:
+        raise ConfigError("DOC-001 headers not included by any TU: " + ", ".join(map(str, sorted(unseen))))
     # 同一函数的声明与定义可跨 TU 合并：任一处文档块标签完整即通过。
     complete = {key for key, missing, *_ in records if missing == []}
     documented = {key for key, missing, *_ in records if missing is not None}
@@ -243,7 +250,7 @@ def check(root, manifest):
     if not isinstance(manifest, dict):
         raise ConfigError("manifest must be an object")
     allowed = {"version", "llvm_major", "style", "cpp", "cpp_headers", "c", "compile_commands",
-               "doxygen", "doc_headers"}
+               "doxygen", "doc_headers", "c_doc_only"}
     if set(manifest) - allowed or manifest.get("version") != 1:
         raise ConfigError("unknown manifest keys or version (expected 1)")
     doxygen = manifest.get("doxygen", True)
@@ -258,7 +265,14 @@ def check(root, manifest):
     doc_headers = files(root, manifest.get("doc_headers", []), {".h", ".hpp", ".hh", ".hxx", ".ipp"})
     if set(headers) & set(c_files):
         raise ConfigError("header selected for both C and C++ layout")
-    if not cpp and not headers and not c_files:
+    doc_c = files(root, manifest.get("c_doc_only", []), {".c", ".h"})
+    if set(doc_c).intersection(c_files + headers):
+        raise ConfigError("c_doc_only overlaps c or cpp_headers")
+    owned = set(cpp + headers + c_files + doc_c + doc_headers)
+    sources = cpp + [p for p in c_files + doc_c if p.suffix == ".c"]
+    if doxygen and owned and not sources:
+        raise ConfigError("DOC-001 requires a translation unit including the selected headers")
+    if not owned:
         print("PASS EMPTY: explicit ranges select no files; no tools invoked")
         return 0
     style = manifest.get("style", "project")
@@ -336,9 +350,8 @@ def check(root, manifest):
                 raise ConfigError("C gate configuration/tool failure")
             failed = True
     if doxygen:
-        sources = cpp + [p for p in c_files if p.suffix == ".c"]
         entries = compile_entries(root, root / manifest["compile_commands"], sources)
-        failed |= check_docs(root, entries, set(cpp + headers + c_files + doc_headers), major)
+        failed |= check_docs(root, entries, owned, major)
         print("DOC-001: block and @brief/@param/@return presence checked; English/semantics require review")
     if not failed:
         print("PASS style gate")

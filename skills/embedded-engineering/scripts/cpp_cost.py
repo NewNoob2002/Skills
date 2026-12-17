@@ -177,6 +177,8 @@ def cmd_check(args):
 
     sizes = parse_berkeley_size(run_tool([size, "-B", args.elf]))
     symbols = parse_nm_defined(run_tool([nm, "-C", "--defined-only", args.elf]))
+    if not symbols:
+        raise ToolError("no defined symbols found (stripped ELF?); cannot verify restricted runtime symbols")
     findings = evaluate(classify(symbols), args.tier, set(args.allow))
     over = check_budget(sizes, load_budget(args.budget)) if args.budget else []
     failed = any(f["level"] == "fail" for f in findings) or bool(over)

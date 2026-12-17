@@ -21,4 +21,4 @@ gates:
   - tool: c_compiler_flags
     run: "项目告警组，或 assets/barr-c/COMPILER_FLAGS.md"
   - tool: style_gate
-    run: "python3 <skill>/scripts/style_gate.py --root <repo> --manifest <style-gate.json>（仅自有 C++ 范围；项目配置优先，不套 MCU 运行时/链接裁剪；未启用时 NOT_RUN）"
+    run: "python3 <skill>/scripts/style_gate.py --root <repo> --manifest <style-gate.json>（自有 C/C++ 范围；非 BARR-C 的 C 用 c_doc_only 仅查 DOC-001；项目配置优先，不套 MCU 运行时/链接裁剪；未启用时 NOT_RUN）"

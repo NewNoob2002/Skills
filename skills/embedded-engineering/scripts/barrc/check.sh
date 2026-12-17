@@ -61,40 +61,59 @@ fi
 [ "$NAMEBAD" -eq 0 ] || exit 1
 
 echo "== clang-format check (BARR-C:2018) =="
-clang-format --style=file --dry-run --Werror $FILES
+for f in $FILES; do
+    d=$(cd "$(dirname "$f")" && pwd -P)
+    found=0
+    while :; do
+        if [ -f "$d/.clang-format" ] || [ -f "$d/_clang-format" ]; then
+            found=1
+            break
+        fi
+        [ "$d" = "/" ] && break
+        d=$(dirname "$d")
+    done
+    if [ "$found" -eq 0 ]; then
+        echo "FAIL: no .clang-format found for $f"
+        exit 1
+    fi
+done
+clang-format --style=file --fallback-style=none --dry-run --Werror $FILES
 
 echo "== lexical gates (BARR-C:2018) =="
-# Rule 5.2.b: the keywords short and long shall not be used.
-# Patterns use explicit character classes, portable to BSD and GNU grep
-# (never backslash-b or backslash-s, which are GNU extensions). Listing
-# /dev/null first guarantees file:line: prefixes for any file count.
-if grep -nE '(^|[^A-Za-z0-9_])(short|long)([^A-Za-z0-9_]|$)' /dev/null $FILES \
-    | grep -v '//.*barr-c:allow' \
-    | grep -vE '^[^:]*:[0-9]+:[[:space:]]*//'
-then
-    echo "FAIL: short/long keywords found (BARR-C 5.2.b); mark reviewed exceptions with // barr-c:allow"
-    exit 1
-fi
-# Rules 1.7.a / 1.7.b: the auto and register keywords shall not be used.
-if grep -nE '(^|[^A-Za-z0-9_])(auto|register)([^A-Za-z0-9_]|$)' /dev/null $FILES \
-    | grep -v '//.*barr-c:allow' \
-    | grep -vE '^[^:]*:[0-9]+:[[:space:]]*//'
-then
-    echo "FAIL: auto/register keywords found (BARR-C 1.7.a/1.7.b); mark reviewed exceptions with // barr-c:allow"
-    exit 1
-fi
-# Rule 8.5.b: abort(), exit(), setjmp(), and longjmp() shall not be used.
-if grep -nE '(^|[^A-Za-z0-9_])(abort|exit|setjmp|longjmp)[[:space:]]*\(' /dev/null $FILES \
-    | grep -v '//.*barr-c:allow' \
-    | grep -vE '^[^:]*:[0-9]+:[[:space:]]*//'
-then
-    echo "FAIL: abort/exit/setjmp/longjmp calls found (BARR-C 8.5.b); mark reviewed exceptions with // barr-c:allow"
-    exit 1
-fi
-# Rule 1.7.c: goto is a preferred-practice avoidance; advisory only.
-grep -nE '(^|[^A-Za-z0-9_])goto([^A-Za-z0-9_]|$)' /dev/null $FILES \
-    | grep -v '//.*barr-c:allow' \
-    && echo "ADVISORY: goto found (BARR-C 1.7.c prefers avoidance); review required" || true
+# Mask comments and literals without changing physical line numbers.
+python3 -I - $FILES <<'LEX'
+import re
+import sys
+from pathlib import Path
+
+tokens = re.compile(r'''/\*.*?(?:\*/|\Z)|//[^\n]*|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*' ''', re.S | re.X)
+rules = [
+    (r"\b(short|long)\b", "short/long keywords (BARR-C 5.2.b)"),
+    (r"\b(auto|register)\b", "auto/register keywords (BARR-C 1.7.a/1.7.b)"),
+    (r"\b(abort|exit|setjmp|longjmp)\s*\(", "restricted calls (BARR-C 8.5.b)"),
+]
+failed = False
+for name in sys.argv[1:]:
+    source = Path(name).read_text(errors="surrogateescape")
+    lines = source.split("\n")
+
+    def mask(match):
+        token = match.group()
+        if token.startswith("//") and "barr-c:allow" in token:
+            return "// barr-c:allow"
+        return " " + "\n" * token.count("\n")
+
+    for number, line in enumerate(tokens.sub(mask, source).split("\n"), 1):
+        if "// barr-c:allow" in line:
+            continue
+        for pattern, message in rules:
+            if re.search(pattern, line):
+                print(f"{name}:{number}: {lines[number-1]} FAIL: {message}")
+                failed = True
+        if re.search(r"\bgoto\b", line):
+            print(f"{name}:{number}: ADVISORY: goto found (BARR-C 1.7.c)")
+sys.exit(int(failed))
+LEX
 
 echo "== clang-tidy check (BARR-C:2018) =="
 # Works without a compilation database (compile flags after --). For real

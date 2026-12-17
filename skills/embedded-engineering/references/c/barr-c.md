@@ -97,10 +97,10 @@
 
 ```sh
 # 只检查自有生产代码；排除 platform/ 厂商代码与 tests/（Ceedling 的 test_*.c 会触发 4.1.b 前 8 字符唯一性）
-sh <skill>/scripts/barrc/check.sh $(git ls-files 'app/*.[ch]' 'module/*.[ch]' 'interface/*.[ch]' 'driver/*.[ch]' 'bsp/*.[ch]')
+git ls-files -z 'app/*.[ch]' 'module/*.[ch]' 'interface/*.[ch]' 'driver/*.[ch]' 'bsp/*.[ch]' | xargs -0 -r sh "$SKILL_DIR/scripts/barrc/check.sh"
 ```
 
-- 需要 clang-format ≥ 16、clang-tidy ≥ 17；有 `compile_commands.json` 时 clang-tidy 使用它（CMake：`-DCMAKE_EXPORT_COMPILE_COMMANDS=ON`）。
+- 设置 SKILL_DIR 指向技能目录；需要 Python 3、clang-format ≥ 16、clang-tidy ≥ 17；有 `compile_commands.json` 时 clang-tidy 使用它（CMake：`-DCMAKE_EXPORT_COMPILE_COMMANDS=ON`）。
 - 审查过的例外：在该行加 `// barr-c:allow` 注释，并在偏离记录中写明理由。
 - 编译告警门禁（`assets/barr-c/COMPILER_FLAGS.md`）：
 

@@ -106,6 +106,27 @@ class CppCostElfTest(unittest.TestCase):
                                "--tier", tier, *extra], capture_output=True, text=True, check=False)
         return proc.returncode, json.loads(proc.stdout)
 
+    def test_stripped_elf_is_unverifiable(self):
+        stripped = Path(self.tmp.name) / "stripped.elf"
+        subprocess.run([CXX[:-3] + "strip", "-o", stripped, self.elf["base"]], check=True)
+        proc = subprocess.run([sys.executable, COST, "check", stripped, "--tier", "T0"],
+                              capture_output=True, text=True)
+        self.assertEqual(proc.returncode, 2)
+        self.assertIn("no defined symbols found", proc.stderr)
+
+    def test_failed_benchmark_baseline(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            wrapper = Path(tmp) / "g++"
+            wrapper.write_text("#!/bin/sh\nexit 1\n")
+            wrapper.chmod(0o755)
+            (wrapper.parent / "gcc").symlink_to(CXX[:-3] + "gcc")
+            (wrapper.parent / "size").symlink_to(CXX[:-3] + "size")
+            proc = subprocess.run(["bash", BENCH_SRC.parent / "run.sh", "--cxx", wrapper, "--out", tmp],
+                                  capture_output=True, text=True)
+            self.assertNotEqual(proc.returncode, 0)
+            self.assertRegex(proc.stdout, r"a1_baseline_cpp +BUILD/LINK FAIL")
+            self.assertRegex(proc.stdout, r"a0_baseline_c +.*N/A")
+
     def test_baseline_passes_t0(self):
         code, report = self.check("base", "T0")
         self.assertEqual(code, 0, report)

@@ -7,9 +7,13 @@ namespace display_ui {
 class BacklightService
 {
   public:
+    ~BacklightService() = default;
+    BacklightService(const BacklightService&) = delete;
+    BacklightService& operator=(const BacklightService&) = delete;
+
     /// @brief Bind a port which must outlive the service. No hardware access.
     /// @param port Borrowed adapter; no ownership transfer.
-    explicit BacklightService(BrightnessPort& port) : port_(port)
+    explicit BacklightService(BrightnessPort& port) noexcept : port_(port)
     {
     }
 

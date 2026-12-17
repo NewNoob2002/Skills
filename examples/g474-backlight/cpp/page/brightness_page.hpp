@@ -7,9 +7,13 @@ namespace display_ui {
 class BrightnessPage
 {
   public:
+    ~BrightnessPage() = default;
+    BrightnessPage(const BrightnessPage&) = delete;
+    BrightnessPage& operator=(const BrightnessPage&) = delete;
+
     /// @brief Bind the page to a service which must outlive it.
     /// @param service Borrowed business service; no ownership transfer.
-    explicit BrightnessPage(BacklightService& service) : service_(service)
+    explicit BrightnessPage(BacklightService& service) noexcept : service_(service)
     {
     }
 

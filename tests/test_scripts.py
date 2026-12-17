@@ -357,7 +357,8 @@ class ClangTidyConfigTest(unittest.TestCase):
             self.skipTest("clang-tidy not installed")
         proc = subprocess.run([tidy, "--list-checks", "--checks=*"], capture_output=True, text=True, check=False)
         known = {line.strip() for line in proc.stdout.splitlines()}
-        for cfg in (SKILL / "assets" / "barr-c" / ".clang-tidy", SKILL / "assets" / "cpp" / ".clang-tidy"):
+        for cfg in (SKILL / "assets" / "barr-c" / ".clang-tidy", SKILL / "assets" / "cpp" / ".clang-tidy",
+                    SKILL / "assets" / "cpp" / "readable-cpp" / ".clang-tidy"):
             names = self.configured(cfg)
             self.assertTrue(names, cfg)
             for name in names:

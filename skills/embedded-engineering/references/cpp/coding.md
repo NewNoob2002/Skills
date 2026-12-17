@@ -22,7 +22,7 @@
 
 ## 2. 编译与链接
 
-以下为自有 MCU T0–T2 默认值，按 `assets/cpp/compile_flags.md` 配置。Zephyr/ESP-IDF 用其构建系统与 Kconfig/组件配置，Linux 用户态 T3 用项目选项；不继承此处禁用运行时、链接裁剪、LTO 或资源检查要求。要点：
+以下为自有 MCU T0–T2 默认值，按 `assets/cpp/compile_flags.md` 配置。自有 MCU 默认用 cpp_cost.py 门禁。Zephyr/ESP-IDF 保留语言、实时和资源约束，经 Kconfig/sdkconfig 禁异常与 RTTI，不强套 -fno-use-cxa-atexit、linker_discard.ld 或 LTO；用匹配的 --prefix 对未剥离的 zephyr.elf 或 IDF 项目 ELF 做 check/diff，IDF 结合 idf.py size-components。Linux 用户态 T3 用项目选项。要点：
 
 - MCU 一律 `-fno-exceptions -fno-rtti -fno-use-cxa-atexit`，并把 `assets/cpp/linker_discard.ld` 并入链接脚本。
 - `-fno-threadsafe-statics` 只在满足 §6 前提时使用。
@@ -84,7 +84,7 @@
   - 故意忽略时写 `static_cast<void>(...)`。
 - **致命错误**（不变量破坏、内存损坏）：项目断言宏 → 故障处理（记录、进入安全态、复位），不直接 `abort()`。新增断言要谨慎，避免现场设备因此反复重启。
 - **`noexcept`**：ISR、C 回调蹦床、析构函数、移动操作一律标注（F.6、E.12）。
-- **SDK 错误码**（`HAL_StatusTypeDef`、`esp_err_t`、负 errno）在 bsp 层一次性映射为 `Status`，不向上泄漏（见 `vendor_i2c_bus.hpp`）。
+- **SDK 错误码**（`HAL_StatusTypeDef`、`esp_err_t`、负 errno）在硬件适配边界（如 bsp，ESP-IDF 内部先按 ESP-004 传播）一次性映射为 `Status`，不向上泄漏（见 `vendor_i2c_bus.hpp`）。
 - **T3 启用异常时**：不得穿越 `extern "C"` 边界，不得在 RT 线程中抛出。
 
 ## 6. 内存、栈与对象生命周期
@@ -110,7 +110,7 @@
   - 允许 `std::vector<T, PoolAllocator>` 这类组合，但必须同时满足：容量编译期固定；存储来自固定池/静态区/调用方；构造或初始化期一次性预留；运行期不调用会扩容的 API；分配失败路径显式且有界；非 ISR/RT。
   - 默认 `std::allocator` 在 T0–T2 仍禁止；T0 仍禁止所有会分配的标准容器。`#include <vector>` 本身不产生代码，违规点是默认分配器与扩容路径的实例化/调用。
   - 对 `std::string` 使用固定容量分配器时同样要求上界与不扩容；`std::map`/`unordered_*` 还需逐节点池并禁止 rehash，通常直接用 `etl::flat_map`。
-  - 有界用法的可编译样例见 `evals/projects/freertos-cpp/good/module/filter/fixed_pool_allocator.hpp` 与 `moving_average_pool.hpp`（T2/Cortex-M0+，池存储、无 `operator new`）。无法同时证明上述条件时，改用 `etl::vector<T,N>` 等固定容量容器。
+  - 无法同时证明上述条件时，改用 `etl::vector<T,N>` 等固定容量容器。
 - **栈**：模板内联与大型局部对象是 C++ 栈膨胀的主因，例如任务栈上的 `etl::vector<T, 256>`。用 `-fstack-usage` + 调用图估算最坏情况，再用运行期水位线（`uxTaskGetStackHighWaterMark`、`k_thread_stack_space_get`）复核。
 - **内存区域**：DMA 可达区、TCM、non-cacheable 区的对象，用 `alignas` + section 属性放置，由类型本身约束对齐（`dma_buffer.hpp`）。
 - **被 ISR/DMA 引用的对象**：必须是静态存储期，或由 RAII 注册对象覆盖其生命周期：构造时注册，析构时注销并等待在途传输结束。
@@ -146,7 +146,7 @@
 ## 8. C SDK 与 C++ 的边界
 
 1. **头文件**：C 可包含的头（`.h`）只含 C 构造，并加 `extern "C"` 保护；C++ 头不得被 C 包含。厂商 SDK 头只在 platform/bsp 层包含，并以 `-isystem` 引入。
-2. **ISR 向量**：中断处理函数必须 `extern "C"`，且与启动文件中的名字完全一致。否则 C++ 名字修饰会让链接器继续使用弱默认处理函数，编译链接全部通过，运行时进死循环。
+2. **ISR 向量**：Zephyr 用 IRQ_CONNECT、ESP-IDF 用 esp_intr_alloc 时按平台签名。直接绑定启动向量的中断处理函数必须 `extern "C"`，且与启动文件中的名字完全一致。否则 C++ 名字修饰会让链接器继续使用弱默认处理函数，编译链接全部通过，运行时进死循环。
 3. **回调**：SDK 的“函数指针 + `void*` 上下文”回调，用 `noexcept` 静态成员蹦床转回对象；异常不得穿越 C 边界。
 4. **跨边界数据**：`static_assert(std::is_standard_layout_v<T> && std::is_trivially_copyable_v<T>)`，必要时再用 `sizeof`/`offsetof` 锁定布局。不传引用、模板、`enum class` 或 `std::` 类型。
 5. **把 C++ 对象暴露给 C**：用不透明句柄（`struct proj_console;` + `extern "C"` 访问函数）。

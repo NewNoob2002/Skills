@@ -128,11 +128,12 @@ rules:
     source: [skill]
     ref: references/cpp/readable-cpp.md §3
     when: "默认启用；仅检查 style-gate 清单显式选择的自有范围；第三方、生成代码、遗留基线通过不选入或显式 doxygen:false 排除"
+    except: "linux-kernel 导出 API 按 kernel-doc，不套 Doxygen 标签；上游按上游规范；第三方、生成代码、遗留基线及显式 = delete/= default 特殊成员排除；构造、析构、转换函数与 main 免 @return"
     verify:
       method: auto
       tool: style_gate
       coverage: partial
-      gap: "AST 检查关联文档块及 @brief/@param/@return 标签存在；英文、描述是否准确、错误/上下文/所有权语义、重复、宏、未编译分支和未触达头需评审"
+      gap: "非 BARR-C 的 C 用 c_doc_only 或平台门禁；AST 检查关联文档块及 @brief/@param/@return 标签存在；英文、描述是否准确、错误/上下文/所有权语义、重复、宏、未编译分支需评审；未触达的选中头报配置错误"
 
   # ---------------------------------------------------------------- GEN：全 profile 的护栏与流程
   - id: GEN-001
@@ -811,12 +812,13 @@ rules:
 
   # ---------------------------------------------------------------- CPP：资源等级 T0–T3 下的特性取舍
   - id: CPP-001
-    title: "T0–T2 构建使用 -fno-exceptions -fno-rtti -fno-use-cxa-atexit，链接产物中不出现异常与 RTTI 运行时"
+    title: "自有 MCU T0–T2 构建使用 -fno-exceptions -fno-rtti -fno-use-cxa-atexit，链接产物中不出现异常与 RTTI 运行时"
     level: mandatory
     profiles: [mcu-baremetal, mcu-rtos, zephyr, esp-idf]
     lang: [cpp]
     source: [pigweed, measured]
     ref: [references/cpp/coding.md §2, references/cpp/features.md §3]
+    except: "Zephyr/ESP-IDF 通过 Kconfig/sdkconfig 禁用异常与 RTTI，不强套 -fno-use-cxa-atexit 或 linker_discard.ld"
     verify:
       method: auto
       tool: cpp_cost
@@ -826,7 +828,7 @@ rules:
     cost: "异常 +9877 B Flash、+460 B RAM（Cortex-M4 实测）"
 
   - id: CPP-002
-    title: "T0–T2 链接产物中不出现 RTTI 类型信息"
+    title: "T0–T2 链接产物中不出现 RTTI 类型信息（用未剥离符号表的 ELF 验证）"
     level: mandatory
     profiles: [mcu-baremetal, mcu-rtos, zephyr, esp-idf]
     lang: [cpp]
@@ -998,16 +1000,18 @@ rules:
     lang: [cpp]
     source: [core-guidelines, pigweed]
     ref: [references/cpp/coding.md §8, references/cpp/patterns.md §7]
+    except: "Zephyr 用 IRQ_CONNECT、ESP-IDF 用 esp_intr_alloc 注册时遵循平台签名，无启动文件向量名要求"
     verify:
       method: review
 
   - id: CPP-014
-    title: "SDK 错误码在 bsp 层映射为 Status/Result，返回值 [[nodiscard]] 且被检查"
+    title: "SDK 错误码在硬件适配边界（如 bsp）映射为 Status/Result，返回值 [[nodiscard]] 且被检查"
     level: mandatory
     profiles: [mcu-baremetal, mcu-rtos, zephyr, linux-userspace, esp-idf]
     lang: [cpp]
     source: [core-guidelines, pigweed]
     ref: [references/cpp/coding.md §5, references/cpp/coding.md §8]
+    except: "ESP-IDF 内部按 ESP-004 检查并传播 esp_err_t，在跨入自有抽象时映射"
     verify:
       method: review
 
@@ -1018,6 +1022,7 @@ rules:
     lang: [cpp]
     source: [pigweed]
     ref: references/cpp/coding.md §2
+    except: "Zephyr、ESP-IDF、Linux 用户态按平台构建系统配置等效告警和第三方隔离"
     verify:
       method: auto
       tool: cpp_compiler_flags

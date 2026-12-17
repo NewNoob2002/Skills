@@ -39,6 +39,7 @@ LD="$ARCH -Wl,--gc-sections --specs=nano.specs --specs=nosys.specs"
 
 $CC $CFLAGS -c "$SRC/common.c" -o "$OUT/common.o" || exit 1
 BASE_TEXT=""
+failures=0
 
 classes() { # elf -> 逗号分隔的符号类别
   python3 -I "$COST" --prefix "$PREFIX" --json check "$1" --tier T3 2>/dev/null |
@@ -56,10 +57,12 @@ build() { # name source [extra flags]
   else
     $CXX $CXXBASE $extra -c "$SRC/$src" -o "$OUT/$name.o" >"$log" 2>&1 &&
       $CXX $LD $extra "$OUT/$name.o" "$OUT/common.o" -o "$OUT/$name.elf" >>"$log" 2>&1
-  fi || { printf '%-26s BUILD/LINK FAIL (see %s)\n' "$name" "$log"; return; }
+  fi || { printf '%-26s BUILD/LINK FAIL (see %s)\n' "$name" "$log"; ((failures+=1)); return; }
   read -r t d b _ <<<"$(${PREFIX}size -B "$OUT/$name.elf" | tail -1)"
-  [ -z "$BASE_TEXT" ] && BASE_TEXT=$t
-  printf '%-26s %7s %6s %6s %+8d  %s\n' "$name" "$t" "$d" "$b" $((t - BASE_TEXT)) "$(classes "$OUT/$name.elf")"
+  [[ "$name" == a1_baseline_cpp ]] && BASE_TEXT=$t
+  local delta=N/A
+  [[ -n "$BASE_TEXT" ]] && printf -v delta '%+d' "$((t - BASE_TEXT))"
+  printf '%-26s %7s %6s %6s %8s  %s\n' "$name" "$t" "$d" "$b" "$delta" "$(classes "$OUT/$name.elf")"
 }
 
 echo "toolchain: $($CXX --version | head -1)"
@@ -96,3 +99,4 @@ build f13b_crc_runtime_c     f13b_crc_runtime.c
 build f14_atomic32_rmw       f14_atomic_rmw.cpp
 build f15_atomic64_rmw       f15_atomic64.cpp
 echo "elf/logs: $OUT"
+(( failures == 0 ))

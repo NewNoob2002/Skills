@@ -345,6 +345,6 @@ G17：legacy 驱动变体必须匹配 `fatal error: driver/timer.h: No such file
 - 新增回归 `test_doxygen_tags_required`：分别缺 `@brief`、缺 `@param value`、缺 `@return`，三种情况都触发 `DOC-001`；文档写在头文件声明处、定义在 `.cpp` 的函数不报错。
 - `python3 -B -m unittest tests.test_readable_cpp` → 9 项通过。
 - `python3 -B -m unittest discover -s tests` → 269 项，0 失败，2 项跳过。跳过的是未设置 `ETL_INCLUDE`/`CPPUTEST_PREFIX` 的 C++ 模板集成检查，本轮没有改模板。
-- `python3 -B tools/validate_skill.py` → 32 PASS。删除测试运行残留的 `scripts/__pycache__` 后，hygiene 检查恢复通过。
+- `python3 -B tools/validate_skill.py` → 32 PASS。删除测试运行残留的 脚本目录下的 `__pycache__` 缓存 后，hygiene 检查恢复通过。
 
 未执行：ETL/CppUTest 完整模板检查；目标板运行；托管 CI。自动检查只证明标签存在，描述的准确性和语言质量仍由评审确认。
