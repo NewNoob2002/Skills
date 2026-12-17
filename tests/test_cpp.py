@@ -71,17 +71,31 @@ class CppCostParseTest(unittest.TestCase):
 
     def test_classify_platform_symbols_and_placement_new(self):
         hits = self.mod.classify({
-            "pvPortMalloc", "heap_caps_malloc", "heap_caps_get_free_size",
+            "pvPortMalloc", "pvPortCalloc", "pvPortMallocStack", "vPortFreeStack",
+            "k_calloc", "k_realloc", "k_free", "k_heap_free", "k_heap_realloc", "k_heap_aligned_alloc",
+            "heap_caps_malloc", "heap_caps_aligned_free", "heap_caps_get_free_size",
             "__aeabi_unwind_cpp_pr0", "__d_vfprintf",
             "operator new(unsigned int, void*)",
             "operator new(unsigned long, void*, int)",
+            "operator delete(void*, void*)",
+            "operator delete[](void*, void*)",
+            "operator delete(void*, void*, int)",
+            "operator delete(void*)",
         })
         self.assertIn("heap", hits)
-        self.assertIn("pvPortMalloc", hits["heap"])
-        self.assertIn("heap_caps_malloc", hits["heap"])
+        for sym in (
+            "pvPortMalloc", "pvPortCalloc", "pvPortMallocStack", "vPortFreeStack",
+            "k_calloc", "k_realloc", "k_free", "k_heap_free", "k_heap_realloc", "k_heap_aligned_alloc",
+            "heap_caps_malloc", "heap_caps_aligned_free",
+            "operator new(unsigned long, void*, int)",
+            "operator delete(void*, void*, int)",
+            "operator delete(void*)",
+        ):
+            self.assertIn(sym, hits["heap"])
         self.assertNotIn("heap_caps_get_free_size", hits["heap"])
         self.assertNotIn("operator new(unsigned int, void*)", hits["heap"])
-        self.assertIn("operator new(unsigned long, void*, int)", hits["heap"])
+        self.assertNotIn("operator delete(void*, void*)", hits["heap"])
+        self.assertNotIn("operator delete[](void*, void*)", hits["heap"])
         self.assertIn("exceptions", hits)
         self.assertIn("stdio_format", hits)
 

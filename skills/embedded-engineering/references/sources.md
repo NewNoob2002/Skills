@@ -7,7 +7,7 @@
 | Agent 工作流基础 | <https://github.com/brunofbloq/embedded-agent-skills> | 借鉴 architect/developer/qa 分工、两阶段架构门、证据级别、任务契约；**独立改写，未复制原文**（该仓库未声明许可证） | 未声明 |
 | MCU 架构规则参考 | <https://github.com/rovinax/embedded-skills> | 分层架构、驱动、ISR、RTOS 规则，按 BARR-C 与实际工程修订 | MIT |
 | C 代码规范基线 | BARR-C:2018 *Embedded C Coding Standard*，<https://barrgroup.com/embedded-c-coding-standard> | 规则编号与要点（意译） | 免费发布 |
-| BARR-C 门禁 | <https://github.com/netrinomike/barr-c>（Barr Group 官方 enforcement kit，`2018/`，commit `75bcc16`） | 附带（本地调整 check.sh 的编译数据库、格式回退、注释过滤及 .clang-tidy 的头文件与符号检查） `.clang-format`、`.clang-tidy`、`.editorconfig`、`check.sh`、`COMPILER_FLAGS.md`、`CODE_GENERATION_POLICY.md` | MIT |
+| BARR-C 门禁 | <https://github.com/netrinomike/barr-c>（Barr Group 官方 enforcement kit，`2018/`，commit `75bcc16`） | 附带（本地调整 `check.sh` 的编译数据库、格式回退、注释过滤，`.clang-tidy` 的头文件与符号检查，以及 `COMPILER_FLAGS.md`/`CODE_GENERATION_POLICY.md` 的勘误与路径修正） `.clang-format`、`.clang-tidy`、`.editorconfig`、`check.sh`、`COMPILER_FLAGS.md`、`CODE_GENERATION_POLICY.md` | MIT |
 | MCU 测试基线 | Ceedling <https://github.com/ThrowTheSwitch/Ceedling>（1.2.2），文档 `docs/` 与 mkdocs 站点 | 1.x 配置、命令、插件 | MIT |
 | Zephyr 规范 | <https://docs.zephyrproject.org/latest/contribute/style/code.html>、`/contribute/coding_guidelines/`、`/contribute/guidelines.html`、`/develop/test/ztest.html` | 风格、MISRA 子集、提交规则、ztest/Twister | Apache-2.0 文档 |
 | Linux 规范 | 内核树 `Documentation/process/coding-style.rst`、`submitting-patches.rst`、`coding-assistants.rst`、`generated-content.rst`；`Documentation/dev-tools/kunit/` | 风格、提交、AI 辅助规则、测试 | GPL-2.0 文档 |
@@ -18,7 +18,6 @@
 | C++ 测试基线 | CppUTest <https://github.com/cpputest/cpputest>（发布版 v4.0；文档与 API 核对于 commit `42feb87`） | CppUTest/CppUMock 用法、CMake 目标名 | BSD 风格 |
 | Zephyr C++ | <https://docs.zephyrproject.org/latest/develop/languages/cpp/index.html>、`lib/cpp/Kconfig` | C++ Kconfig、minimal libc++ 限制 | Apache-2.0 文档 |
 | MISRA C++:2023 | MathWorks/QA Systems 公开资料 | 面向 C++17，取代 MISRA C++:2008 与 AUTOSAR C++14 | — |
-
 | Cortex-M fault 分析 | ARMv7-M Architecture Reference Manual（ARM DDI 0403）、ARMv8-M Architecture Reference Manual（ARM DDI 0553） | CFSR/HFSR/MMFAR/BFAR 地址与位、异常栈帧、EXC_RETURN（[verification/debugging.md](verification/debugging.md) §2） | ARM 文档 |
 | RISC-V | RISC-V Unprivileged / Privileged Specification（<https://riscv.org/specifications/>） | mcause 异常码、A 扩展、RVWMO、psABI 栈对齐（[platforms/riscv.md](platforms/riscv.md)） | CC-BY-4.0 |
 | ESP-IDF | ESP-IDF Programming Guide v6.1 与 v6.0 发布说明（<https://docs.espressif.com/projects/esp-idf/>，核实于 2026-11-06） | IDF FreeRTOS SMP、Flash cache 与 IRAM、RISC-V panic 寄存器、Style Guide、OTA 回滚、Flash Encryption、v6 迁移（[platforms/esp-idf.md](platforms/esp-idf.md)） | Apache-2.0 |
@@ -50,6 +49,6 @@
 - C++ 开销表随工具链变化：新工具链落地时运行 `scripts/bench/run.sh` 并更新 `cpp/features.md` §4。
 - CppUTest 新发布版（v4.0 之后）的 CMake 目标名与 CMake 版本要求。
 - BARR-C:2026 版发布后（官方 kit 计划提供 `2026/` 目录与机器可读规则清单），替换本技能的 2018 基线。
-- P3 新增的 riscv、threadx、boot-update 参考，以及 debugging 中的栈帧/EXC_RETURN 描述，尚未逐条对照原文核实（见上表“核实状态”）。
+- riscv、threadx、boot-update 参考，以及 debugging 中的栈帧/EXC_RETURN 描述，尚未逐条对照原文核实（见上表“核实状态”）。
 - ESP-IDF：ESP32-S31 在 v6.1 中为 preview 目标，转为正式支持后复核 [platforms/esp-idf.md](platforms/esp-idf.md) §1；该文“来源”末尾列出的未逐条核对项。
-- computerguided/embedded-software-development-guidelines 尚未研究（原计划列入 P2，未完成）。
+- `computerguided/embedded-software-development-guidelines` 尚未完成系统调研。

@@ -29,9 +29,11 @@ SYMBOL_CLASSES = {
                    "C++ 异常运行时（unwinder、personality）"),
     "rtti": (r"^typeinfo (?:name )?for ", "RTTI 类型信息"),
     "heap": (r"^(?:malloc|_malloc_r|free|_free_r|calloc|_calloc_r|realloc|_realloc_r|_sbrk|_sbrk_r"
-             r"|pvPortMalloc|vPortFree|k_malloc|k_heap_alloc"
-             r"|heap_caps_(?:malloc|calloc|realloc|aligned_alloc|aligned_calloc|free)(?:_default|_prefer|_base)?"
-             r"|operator new(?:\[\])?\((?!unsigned (?:int|long), void\*\)).*\)|operator delete(?:\[\])?\(.*\))$",
+             r"|pvPortMalloc|pvPortCalloc|vPortFree|pvPortMallocStack|vPortFreeStack"
+             r"|k_malloc|k_calloc|k_realloc|k_free|k_heap_alloc|k_heap_aligned_alloc|k_heap_realloc|k_heap_free"
+             r"|heap_caps_(?:malloc|calloc|realloc|aligned_alloc|aligned_calloc|aligned_free|free)(?:_default|_prefer|_base)?"
+             r"|operator new(?:\[\])?\((?!unsigned (?:int|long(?: long)?), void\*\)).*\)"
+             r"|operator delete(?:\[\])?\((?!void\*, void\*\)).*\))$",
              "堆分配（malloc/new）"),
     "static_dtor": (r"^(?:__cxa_atexit|__aeabi_atexit|atexit|__register_exitproc)$",
                     "静态对象析构/atexit 注册"),

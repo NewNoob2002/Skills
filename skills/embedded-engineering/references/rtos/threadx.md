@@ -10,7 +10,7 @@ ThreadX 现为 Eclipse ThreadX（MIT 许可）。适用 `mcu-rtos`；ISR、任�
 | 抢占阈值 | 每个线程有 preemption-threshold，只有优先级高于阈值的线程才能抢占它 | 无对应机制 | 用于减少上下文切换，但会推迟高优先级线程，需要计入时序分析 |
 | 启动 | `tx_kernel_enter()` 不返回，在 `tx_application_define()` 中创建对象 | `vTaskStartScheduler()` | 对象创建位置不同 |
 | 内存池 | block pool 定长、确定性；byte pool 变长、非确定性 | heap_1…heap_5 | RT 路径只用 block pool |
-| 队列消息 | 消息大小以 32 位字为单位（1、2、4、8、16 个字） | 以字节为单位 | 大消息改为传递指针或索引 |
+| 队列消息 | 消息大小以 32 位字为单位，支持 `1..TX_QUEUE_MESSAGE_MAX_SIZE`（默认 16）任意整数个字（`TX_1_ULONG`..`TX_16_ULONG` 为常用宏） | 以字节为单位 | 大消息改为传递指针或索引 |
 
 不要把 FreeRTOS 的 idle task 套到 ThreadX：ThreadX 在无就绪线程时进入调度器的空闲等待路径，并无通用的“固定优先级为 `TX_MAX_PRIORITIES-1` 的 idle 线程”约定。迁移 idle hook 或低功耗逻辑时按目标端口核实（[Cortex-M4/GNU 调度器源码](https://github.com/eclipse-threadx/threadx/blob/master/ports/cortex_m4/gnu/src/tx_thread_schedule.S)）。
 

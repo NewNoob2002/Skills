@@ -15,7 +15,7 @@ implement rules that neither clang-format nor clang-tidy can.
                               # suppresses it by design; constant-on-the-left
                               # remains the primary defense)
     -Wfloat-equal             # 5.4.b.iv no float equality tests
-    -Wsign-compare            # 5.3.c signed/unsigned mixing (in -Wall)
+    -Wsign-compare            # 5.3.c signed/unsigned comparisons (in -Wextra; add -Wsign-conversion for arithmetic)
     -Wshadow
     -Wundef
     -Wswitch-default          # 8.3.b default required

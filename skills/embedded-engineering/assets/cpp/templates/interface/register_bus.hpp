@@ -2,7 +2,7 @@
 /// @brief “寄存器总线”契约：器件驱动依赖它，而不是 HAL。
 ///
 /// 构建期绑定（每块板固定一种总线）用模板参数 + 本 Concept，零间接调用；
-/// C++17 下用 is_register_bus_v 在驱动内 static_assert。
+/// C++17 下用 kIsRegisterBus 在驱动内 static_assert。
 
 #ifndef PROJ_REGISTER_BUS_HPP
 #define PROJ_REGISTER_BUS_HPP

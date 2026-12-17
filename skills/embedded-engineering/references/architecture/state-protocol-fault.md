@@ -29,7 +29,7 @@
 
 ## 4. 错误码与断言（`ERR-001`）
 
-- 错误码：MCU 项目用一个项目级枚举（如 `proj_err_t`，C++ 中为 `enum class Status`）；Zephyr 与 Linux 用负 errno（`ZEP-005`）。错误码向上传播，由能做出决策的层处理。
+- 错误码：MCU 项目用一个项目级枚举（如 `proj_err_t`，C++ 中为 `enum class Status`）；ESP-IDF 用 `esp_err_t`（`ESP-004`）；Zephyr 与 Linux 内核用 0/负 errno（`ZEP-005`）；Linux 用户态遵循 POSIX `-1` + `errno` 或项目枚举。错误码向上传播，由能做出决策的层处理。
 - 断言只用于程序员错误（不可能发生的状态、违反前置条件的内部调用）。外部输入、硬件错误、超时都是运行期错误，必须返回错误码，不能用断言处理。
 - 发布构建中的断言失败：记录现场（[verification/debugging.md](../verification/debugging.md) §5），进入安全态，再复位或由看门狗复位；不要直接把断言编译成空操作，然后带着已损坏的状态继续运行。
 - 编译期能检查的条件用 `static_assert`（C11 `_Static_assert`）。

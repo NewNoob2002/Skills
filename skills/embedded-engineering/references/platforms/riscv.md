@@ -30,7 +30,7 @@
 
 ## 4. ABI 与工具链
 
-- psABI 要求栈 16 字节对齐；自写的启动代码与上下文切换必须保持对齐。
+- psABI 要求 RV32I/RV64I 栈 16 字节对齐（RV32E `ilp32e` 为 4 字节对齐）；自写的启动代码与上下文切换必须保持对齐。
 - 编译选项中的 `-march`/`-mabi` 必须与芯片实际支持的扩展一致（例如有没有 `f`/`d`、`c`），否则会出现非法指令异常（mcause 2）。
 - 使用 `cpp_cost.py` 时通过 `--prefix riscv32-unknown-elf-`（或项目工具链前缀）指定 `nm`/`size`。
 - trap 分析方法见 [verification/debugging.md](../verification/debugging.md) §3。

@@ -9,7 +9,7 @@
 | 缩进/列宽 | 4 空格，100 列目标（不可断的字符串等可超过） | clang-format |
 | 花括号 | 函数定义左括号换行，控制语句同行；单语句控制体也加括号 | clang-format + clang-tidy；宏内人工审查 |
 | 类型 | `PascalCase` | clang-tidy `CamelCase` |
-| 函数、方法、局部变量、参数 | `lowerCamelCase` | clang-tidy `camelBack`；C ABI 名称人工核对并窄范围 NOLINT |
+| 函数、方法、局部变量、参数 | `lowerCamelCase`（ISR 专用方法用 `FromIsr` 后缀） | clang-tidy `camelBack`；C ABI 名称人工核对并窄范围 NOLINT |
 | 私有成员 | `lowerCamelCase_` | clang-tidy |
 | 常量（含枚举值） | `kPascalCase` | clang-tidy；模板依赖名人工审查 |
 | 命名空间 | 小写下划线 | clang-tidy |
@@ -52,7 +52,7 @@ sh install.sh --agent codex --scope project --project-dir /path/to/project \
 # 默认方案也须显式选择配置安装：--cpp-style default-cpp --cpp-dir app_cpp
 ```
 
-安装不会替换既有配置，即使指定 `--overwrite`（该参数仅替换技能副本）。已有配置需要人工合并，不能用读取技能目录的 `--style=file:...` 偷偷覆盖。混编目录的 C 与 C++ 布局不同，应以显式文件清单分流。可在无配置的自有范围中使用门禁 `style=readable-cpp` fallback；有项目配置时须使用 `style=project`，按每个文件最近配置查找。
+安装不会替换既有配置，即使指定 `--overwrite`（该参数仅替换技能副本）。已有配置需要人工合并，不能用读取技能目录的 `--style=file:...` 偷偷覆盖。混编目录的 C 与 C++ 布局不同（注意 `assets/barr-c/.editorconfig` 对 `[*.{c,h}]` 设 `max_line_length = 80`，C++ 专用头宜用 `.hpp` 或在子目录独立配置 `.editorconfig`），应以显式文件清单分流。可在无配置的自有范围中使用门禁 `style=readable-cpp` fallback；有项目配置时须使用 `style=project`，按每个文件最近配置查找。
 
 清单示例（所有路径相对项目根；`.h` 的角色由清单显式指定，`doc_headers` 只检查文档，不施加 C++ 布局）：
 
@@ -87,4 +87,4 @@ python3 "$SKILL_DIR/scripts/style_gate.py" --root . --manifest style-gate.json
 
 **默认启用**：linux-kernel 导出 API 按 kernel-doc；显式 `= delete`/`= default` 特殊成员免文档。其余所有新增自有 C/C++ 函数与方法（含私有方法、构造、析构、模板和重载）必须有 Doxygen，声明或定义择一，不重复。**类级注释不能替代逐函数说明**。默认英文；项目在 `AGENTS.md` 指定其他注释语言时按项目，上游贡献仍按上游规则。只在 `.c`/`.cpp` 定义、没有单独声明的内部函数（`static`、匿名命名空间、ISR）写在定义前。块内必须有 `@brief`，每个具名参数有 `@param <名>`（输出 `@param[out]`、输入输出 `@param[in,out]`），非 `void` 返回有 `@return`（构造、析构、转换函数与 `main` 除外）；ISR/线程上下文、阻塞、所有权等约束写 `@note` 或 `@brief` 后的段落。描述写清单位、取值范围、错误语义、ISR/线程上下文和所有权；`void` 函数不写 `@return`。C API 保留 C 命名。
 
-`style-gate.json` 的 `doxygen` 默认 `true`；只有显式写 `false` 才关闭，且应仅用于遗留基线、第三方或生成代码，并在项目规则中记录原因。`doxygen=true` 使用 Clang AST 检查被选范围中显式函数关联的 Doxygen 块，以及块内 `@brief`、逐参数 `@param`、非 void 的 `@return` 是否齐全；声明和定义可跨 TU 合并，任一处完整即通过。缺块报 `missing Doxygen block`，缺标签报 `incomplete Doxygen: missing ...`。不验证英文质量、描述准确性、语义或重复内容。普通 `//`、文件级块或类级块不算逐函数文档。宏生成的声明、未实例化模板特殊路径、条件编译未选分支留给评审。门禁是范围检查，不自行猜测 git 中哪些行“新增”：迁移项目选定新增目录/文件，既有代码按团队基线处理。报告必须同时写这些覆盖限制。
+`style-gate.json` 的 `doxygen` 默认 `true`；只有显式写 `false` 才关闭，且应仅用于遗留基线、第三方或生成代码，并在项目规则中记录原因。`doxygen=true` 使用 Clang AST 检查被选范围中显式函数关联的 Doxygen 块，以及块内 `@brief`、逐参数 `@param`、非 void 的 `@return` 是否齐全；声明和定义可跨 TU 合并，任一处完整即通过。缺块报 `missing Doxygen block`，缺标签报 `incomplete Doxygen: missing ...`。不验证英文质量、描述准确性、语义或重复内容。普通 `//`、文件级块或类级块不算逐函数文档。宏生成的声明、未实例化模板特殊路径、条件编译未选分支留给评审；Clang AST JSON 对返回类型为 `typedef`/`using` 别名的 `void` 不输出去糖返回类型，可能误报缺失 `@return`（自有代码建议直接写 `void`，或评审确认）。门禁是范围检查，不自行猜测 git 中哪些行“新增”：迁移项目选定新增目录/文件，既有代码按团队基线处理。报告必须同时写这些覆盖限制。

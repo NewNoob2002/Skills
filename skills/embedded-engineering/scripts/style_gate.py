@@ -144,8 +144,19 @@ def needs_return(node, scope=()):
     if arrow != -1:
         result = qual[arrow + 2:].strip()
         return not re.fullmatch(r"(?:const\s+|volatile\s+)*void(?:\s+(?:const|volatile))*", result)
-    # 返回函数指针/函数引用（如 void (*())()、void (&())()）或 void* 不是 void 返回类型。
-    return not re.match(r"^(?:const\s+|volatile\s+)*void\s*\((?![*&])", qual)
+    # 返回函数指针/函数引用/成员函数指针（如 void (*())()、void (&())()、void (A::*())()）或 void* 不是 void 返回类型。
+    match = re.match(r"^(?:const\s+|volatile\s+)*void\s*\(", qual)
+    if not match:
+        return True
+    paren = 1
+    pos = match.end()
+    while pos < len(qual) and paren > 0:
+        if qual[pos] == "(":
+            paren += 1
+        elif qual[pos] == ")":
+            paren -= 1
+        pos += 1
+    return qual[pos:].lstrip().startswith("(")
 
 
 def documented_functions(ast, directory, owned, translation_unit):

@@ -37,7 +37,7 @@
 | `goto` | 尽量避免（1.7.c） | 允许清理路径 | 推荐集中清理 `goto out_*` | MCU 尽量避免；kernel 按内核惯例 |
 | `short`/`long` | 禁止（5.2.b） | 少用，用定宽类型 | `unsigned long` 是指针宽度惯用法 | MCU 禁止；kernel 按惯例 |
 | `int` 返回错误码 | 定宽优先 | `int` + 负 errno | `int` + 负 errno | Zephyr/Linux 必须用负 errno，不要自造 `error_t` |
-| fall-through | 注释说明（8.3.c） | `__fallthrough` | `fallthrough;` | 按 profile 使用平台宏 |
+| fall-through | 注释说明（8.3.c） | `__fallthrough;` | `fallthrough;` | 按 profile 使用平台宏 |
 | 动态内存 | 不禁止，但 rovinax 架构禁运行期 malloc | coding guidelines Dir 4.12 禁止 | 正常使用，必须处理失败 | MCU：初始化后禁 malloc；kernel：检查失败、优先 `devm_*` 仅当子系统惯例如此 |
 | `volatile` | 1.8.c（线程共享用途已撤回） | 寄存器经设备 API 访问 | `volatile` 视为有害，用 `READ_ONCE`/`readl` | 任何 profile 都不得用 `volatile` 做线程同步 |
 | ISR 命名 `_isr`（6.5.b） | 要求 | 不要求 | `*_irq_handler` 等惯例 | MCU：自写 ISR 用 `_isr`；向量表固定名（`USART1_IRQHandler`）为记录在案的例外 |

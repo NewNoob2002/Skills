@@ -73,7 +73,7 @@ tests:
 
 - 运行：`west twister -T tests/lib/ringbuf/`；单个场景 `--scenario app.lib.ringbuf`。Twister 只在 Linux 上完整支持。
 - 纯逻辑单元测试：`type: unit` 使用 `unit_testing` 伪板，不含内核，依赖需 stub/mock。
-- Mock：`#include <zephyr/fff.h>`，`DEFINE_FFF_GLOBALS;`、`FAKE_VALUE_FUNC(...)`/`DEFINE_FAKE_VOID_FUNC(...)`，在 `ZTEST_RULE` 或 `before` 中 `RESET_FAKE(...)`；驱动可用 devicetree 中的 fake 设备（如 `zephyr,fake-pwm`）。
+- Mock：`#include <zephyr/fff.h>`，`DEFINE_FFF_GLOBALS;`、`FAKE_VALUE_FUNC(...)`/`FAKE_VOID_FUNC(...)`（跨文件声明/定义分离时配对使用 `DECLARE_FAKE_*` 与 `DEFINE_FAKE_*`），在 `ZTEST_RULE` 或 `before` 中 `RESET_FAKE(...)`；驱动可用 devicetree 中的 fake 设备（如 `zephyr,fake-pwm`）。
 - 不依赖 Zephyr API 的算法模块也可以用 Ceedling 测试，但以 ztest 为准入基线。
 
 ## 5. 提交与合规

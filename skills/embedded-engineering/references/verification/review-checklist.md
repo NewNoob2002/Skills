@@ -1,6 +1,6 @@
 # 合并前审查清单
 
-逐项给出 `PASS / FAIL / N/A / NOT_RUN`，FAIL 附 `file:line` 与修正建议。机械门禁结果与人工审查结果分开写。
+逐项给出 `PASS / FAIL / NOT_RUN / BLOCKED`（不适用于当前 profile 或改动范围的条目可标 `N/A` 并说明理由），FAIL 附 `file:line` 与修正建议。机械门禁结果与人工审查结果分开写。
 
 ## A. 所有 profile
 

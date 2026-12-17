@@ -2,16 +2,16 @@
 name: embedded-engineering
 description: >-
   Embedded C/C++17/20 engineering for MCU bare-metal, FreeRTOS/ThreadX, Zephyr, ESP-IDF (ESP32 Xtensa/RISC-V) and embedded Linux drivers/userspace.
-  Use when designing, writing, reviewing, refactoring, testing or debugging firmware and drivers;
-  analyzing HardFault/traps and fault registers; designing bootloader/OTA/firmware updates with power-loss safety;
-  or building Ceedling/CppUTest host tests.
-  Also use for API/rule questions without edits: FreeRTOS ISR-safe calls, ThreadX priority mapping,
-  Zephyr DEVICE_DT_GET/device_is_ready, driver buffer allocation, flash/RDP safety and upstream DCO/AI attribution.
-  Covers BARR-C, C++ feature/Flash/RAM trade-offs, ETL/Pigweed/modm, ztest/Twister, KUnit/checkpatch,
+  Use when designing, writing, reviewing, refactoring, testing or debugging firmware/drivers;
+  HardFault/traps, bootloader/OTA power-loss safety, or Ceedling/CppUTest host tests.
+  Also use for API/rule Q&A without edits: FreeRTOS ISR-safe calls, ThreadX priorities,
+  Zephyr DEVICE_DT_GET/device_is_ready, driver buffer allocation, flash/RDP safety and DCO/AI attribution.
+  Covers BARR-C, C++ Flash/RAM trade-offs, ETL/Pigweed/modm, ztest/Twister, KUnit/checkpatch,
   CMSIS-RTOS2, BSP/HAL, devicetree/Kconfig, layered architecture, state machines, protocols and RISC-V.
-  嵌入式 C/C++（含 ESP-IDF）固件与驱动设计、编写、审查、重构、测试及调试；HardFault/故障寄存器分析、bootloader/OTA 升级与掉电安全、
-  Ceedling/CppUTest 主机测试；也用于 FreeRTOS 中断安全调用、ThreadX 优先级换算、Zephyr 设备就绪与驱动缓冲区分配、
-  烧录/RDP 安全、上游 DCO/AI 署名等知识问答。
+  嵌入式 C/C++（含 ESP-IDF、Linux 驱动/用户态、RISC-V）固件与驱动设计、编写、审查、重构、测试与调试；
+  状态机、协议解析、DMA、看门狗、HardFault/故障分析、bootloader/OTA 掉电安全、
+  BARR-C、C++ 资源等级、Ceedling/CppUTest/ztest/KUnit 测试；也用于 FreeRTOS 中断安全、
+  ThreadX 优先级、Zephyr 设备就绪与缓冲区分配、烧录/RDP 安全、DCO/AI 署名等问答。
 metadata:
   version: "v0.1"
 ---
@@ -26,7 +26,7 @@ metadata:
 - **命令示例不等于执行授权**：型号或工具版本未知时，不写可直接执行的 option bytes/RDP 命令（包括 `-ob RDP=…` 这类赋值），先索取完整芯片型号、参考手册、工具及版本，不猜地址或命令。信息齐全后可展示带风险说明的可复核方案，不必先批准才能看方案；给烧录/保护方案时说明覆盖或不可逆后果，并要求用户在实际执行前明确确认具体芯片、目标板/探针与影响范围，接受不可逆后果并授权。ESP 的 eFuse、Secure Boot、Flash Encryption（Release）与禁用下载模式同属不可逆动作（`ESP-005`）。RDP Level 2 默认按不可逆处理，部分型号的预置 OEM 密钥回退条件须按型号核实（见 [调试授权](references/verification/debugging.md) §1）。
 - **不编造硬件事实**：寄存器、位域、时钟、引脚复用、DMA 通道、errata、SDK API 必须来自仓库内头文件/数据手册/参考手册/板级原理图；查不到就标为 `UNKNOWN` 并提问。
 - **证据分级**：host 测试、静态检查、仿真、HIL、实测各自给出 `PASS / FAIL / NOT_RUN / BLOCKED`。没有跑过就是 `NOT_RUN`，仿真通过不等于硬件通过。
-- **溯源**：Agent 不得添加 `Signed-off-by`（Zephyr 与 Linux 均明确禁止），即使环境只读或没有补丁，也应说明 DCO 由人类审查并签署，而非仅以工具权限拒绝。生成代码需记录工具/模型（Zephyr 用 `Assisted-by:`，BARR-C 生成代码政策要求记录工具与版本，并有具名人类作者负责）。
+- **溯源**：Agent 不得添加 `Signed-off-by`（Zephyr 与 Linux 均明确禁止），即使环境只读或没有补丁，也应说明 DCO 由人类审查并签署，而非仅以工具权限拒绝。生成代码需按目标生态透明披露工具/模型（Zephyr 用 `Assisted-by:`，Linux 内核按 `coding-assistants.rst`/`generated-content.rst` 说明工具使用，BARR-C 生成代码政策要求记录工具与版本，并有具名人类作者负责）。
 
 ## 1. 选择 profile（先做这一步）
 
@@ -41,7 +41,7 @@ metadata:
 | [`linux-kernel`](profiles/linux-kernel.yaml) | `Kbuild`、`obj-m`/`obj-y`、`MAINTAINERS`、DT bindings | **Linux 内核官方** coding-style + checkpatch | 内核子系统框架 | **KUnit / kselftest** + 构建告警门禁 |
 | [`linux-userspace`](profiles/linux-userspace.yaml) | 守护进程/工具、Yocto recipe、CMake/Meson 的 Linux 应用 | 项目既有规范；无则 BARR-C 安全核心（C）/ C++ 规范 T3（`.cpp`） | 平台隔离 + 进程/服务边界 | 项目既有框架；无则 Ceedling/Unity（C）/ CppUTest（C++） |
 
-**规则库**：[standards/rules.yaml](standards/rules.yaml) 收录可机械检查、跨生态冲突或需要按 ID 引用的规则（`GEN`、`ARCH`、`C`、`CFMT`、`ISR`、`RTOS`、`DMA`、`CPP`、`ZEP`、`ESP`、`LNXK`、`LNXU`、`TEST`），每条给出适用 profile、强制等级、验证方法和出处章节。某 profile 适用的规则 = `profiles` 含该 profile 或 `all`，且 `when` 条件成立的条目（无 `when` 视为成立）；每个 profile 文件（上表第一列链接）列出该 profile 的规范、测试基线和门禁命令。规则细节以 `ref` 指向的 reference 为准。
+**规则库**：[standards/rules.yaml](standards/rules.yaml) 收录可机械检查、跨生态冲突或需要按 ID 引用的规则（`GEN`、`ARCH`、`C`、`CFMT`、`CPPF`、`DOC`、`ISR`、`RTOS`、`DMA`、`CPP`、`ZEP`、`ESP`、`LNXK`、`LNXU`、`TEST`、`FSM`、`PROTO`、`ERR`、`FAULT`、`DBG`、`BOOT`、`RV`、`TX`），每条给出适用 profile、强制等级、验证方法和出处章节。某 profile 适用的规则 = `profiles` 含该 profile 或 `all`，且 `when` 条件成立的条目（无 `when` 视为成立）；每个 profile 文件（上表第一列链接）列出该 profile 的规范、测试基线和门禁命令。规则细节以 `ref` 指向的 reference 为准。
 
 **语言**：`.c` 按平台 C 规范，`.cpp/.cc/.cxx` 按 [cpp/coding.md](references/cpp/coding.md)；`.h` 按契约分类，共享 ABI 头只含 C 构造并保护 C++ linkage。profile、T0–T3 与风格独立选择：现有项目/平台风格优先，[readable-cpp](references/cpp/readable-cpp.md) 只在自有目录显式启用。等级由 `detect_profile.py` 建议并人工确认；Linux 用户态不套 MCU 运行时/链接裁剪。内核不用 C++；Zephyr 仅应用层、ESP-IDF 沿用平台配置，两者经 Kconfig/sdkconfig 禁异常与 RTTI，保留实时约束。测试按 profile/语言选择，见上表与 [profiles.md](references/profiles.md)。
 

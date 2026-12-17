@@ -18,7 +18,9 @@
 namespace proj
 {
 
-/// Cortex-M7 的 D-cache 行为 32 字节；无 cache 的内核可设为 alignof(std::max_align_t)。
+/// Cortex-M7 的 D-cache 行为 32 字节（不同目标如部分 RISC-V/ESP32/Cortex-A 可为 64 字节，
+/// 按参考手册或平台 HAL 接口如 ESP-IDF 的 cache_hal_get_cache_line_size() 核实并覆写，DMA-001）；
+/// 无 cache 的内核可设为 alignof(std::max_align_t)。
 inline constexpr std::size_t kCacheLineSize = 32U;
 
 template <std::size_t Size> struct alignas(kCacheLineSize) DmaBuffer

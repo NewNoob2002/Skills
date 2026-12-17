@@ -278,22 +278,28 @@ class ReadableCppTest(unittest.TestCase):
                 "void (*getHandler(void))(void);\n"
                 "/// @brief Return callback reference.\n"
                 "void (&getHandlerRef(void))(void);\n"
+                "/// @brief Return member function pointer.\n"
+                "void (Runner::*getMemberFn(void))(void);\n"
                 "/// @brief Trailing void pointer.\n"
                 "auto getRawPtr(void) -> void *;\n"
                 "/// @brief Trailing pure void.\n"
                 "auto doNothing(void) -> void;\n"
                 "/// @brief Pure void.\n"
                 "void plainVoid(void);\n"
+                "/// @brief Pure void noexcept.\n"
+                "void plainVoidNoexcept(void) noexcept(true);\n"
                 "/// @brief Double the input.\n"
                 "/// @return Doubled value.\n"
                 "int doubleValue(int);\n")
             put(root, "unit.cpp",
                 '#include "api.hpp"\n'
                 "void plainVoid(void) {}\n"
+                "void plainVoidNoexcept(void) noexcept(true) {}\n"
                 "auto doNothing(void) -> void {}\n"
                 "auto getRawPtr(void) -> void * { return nullptr; }\n"
                 "void (*getHandler(void))(void) { return nullptr; }\n"
                 "void (&getHandlerRef(void))(void) { return plainVoid; }\n"
+                "void (Runner::*getMemberFn(void))(void) { return nullptr; }\n"
                 "int doubleValue(int value) { return value * 2; }\n")
             put(root, "compile_commands.json", json.dumps([
                 {"directory": tmp, "file": "unit.cpp", "command": "clang++ -std=c++17 -c unit.cpp"}]))
@@ -312,9 +318,11 @@ class ReadableCppTest(unittest.TestCase):
             self.assertIn("missing @return for main", proc.stdout)
             self.assertIn("missing @return for getHandler", proc.stdout)
             self.assertIn("missing @return for getHandlerRef", proc.stdout)
+            self.assertIn("missing @return for getMemberFn", proc.stdout)
             self.assertIn("missing @return for getRawPtr", proc.stdout)
             self.assertNotIn("doNothing", proc.stdout)
             self.assertNotIn("plainVoid", proc.stdout)
+            self.assertNotIn("plainVoidNoexcept", proc.stdout)
             self.assertIn("missing @param value for doubleValue", proc.stdout)
 
     def test_doxygen_defaults_to_enabled(self):

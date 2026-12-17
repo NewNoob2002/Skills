@@ -7,7 +7,7 @@
 - **硬件适配层集中**：GPIO 用 `libgpiod`（字符设备 `/dev/gpiochipN`，不用已弃用的 sysfs GPIO）；SPI 用 `spidev`；I2C 用 `i2c-dev`；ADC/传感器优先 IIO（`/sys/bus/iio` 或 `libiio`）；串口用 termios。业务逻辑只依赖适配层接口，便于 host 测试。
 - 需要中断级时延、确定性控制环的功能不要放在 userspace：交给内核驱动、协处理器（RPMsg/remoteproc）或 MCU，并在架构评审中说明边界。
 - 进程模型：systemd 服务（`Type=notify` + `sd_notify` 看门狗、`Restart=`、资源限制、`ProtectSystem=` 等加固）；进程间用明确的协议（D-Bus、Unix socket、共享内存 + 同步）。
-- 配置与持久数据：原子写（写临时文件 → `fsync` → `rename` → 目录 `fsync`），防掉电损坏；只读根文件系统时数据放专用分区。
+- 配置与持久数据：原子写（在目标同目录/同文件系统写临时文件 → `fsync` → `rename` → 目录 `fsync`，避免跨文件系统 `EXDEV`），防掉电损坏；只读根文件系统时数据放专用分区。
 
 ## 2. 编码要点
 

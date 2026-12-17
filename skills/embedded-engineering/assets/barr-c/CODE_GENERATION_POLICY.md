@@ -20,6 +20,4 @@ BARR-C:2018 predates AI code generation. These four rules are the corresponding 
    human review of generated code shall be at least as rigorous as review of
    hand-written code.
 
-The `CLAUDE_BARRC.md` file in this kit expresses the coding standard as
-context for AI code generators; committing it to the repository root is the
-practical implementation of making the standard the generator's input.
+In this skill, `references/c/barr-c.md` together with the repository's `AGENTS.md` (created from `assets/AGENTS.md.template`) express the coding standard as context for AI code generators.

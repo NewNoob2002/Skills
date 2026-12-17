@@ -112,7 +112,7 @@ rules:
     profiles: [mcu-baremetal, mcu-rtos, zephyr, esp-idf, linux-userspace]
     lang: [cpp]
     source: [skill]
-    ref: references/cpp/readable-cpp.md §2
+    ref: [references/cpp/readable-cpp.md §1, references/cpp/readable-cpp.md §2]
     when: "与 CPPF-001 同一显式范围；C API 保持对应平台 C 规范"
     verify:
       method: auto
@@ -133,7 +133,7 @@ rules:
       method: auto
       tool: style_gate
       coverage: partial
-      gap: "非 BARR-C 的 C 用 c_doc_only 或平台门禁；AST 检查关联文档块及 @brief/@param/@return 标签存在；英文、描述是否准确、错误/上下文/所有权语义、重复、宏、未编译分支需评审；未触达的选中头报配置错误"
+      gap: "非 BARR-C 的 C 用 c_doc_only 或平台门禁；AST 检查关联文档块及 @brief/@param/@return 标签存在（返回类型为 typedef/using 别名的 void 因 Clang JSON 不去糖可能误报缺失 @return）；英文、描述是否准确、错误/上下文/所有权语义、重复、宏、未编译分支需评审；未触达的选中头报配置错误"
 
   # ---------------------------------------------------------------- GEN：全 profile 的护栏与流程
   - id: GEN-001
@@ -211,7 +211,7 @@ rules:
     title: "向 Zephyr、Linux 主线或厂商上游提交的代码只使用该上游规范，不混入 BARR-C 格式或 g_ 前缀"
     level: mandatory
     profiles: [mcu-baremetal, mcu-rtos, zephyr, linux-kernel, linux-userspace, esp-idf]
-    lang: [c]
+    lang: [c, cpp]
     source: [skill, zephyr, linux]
     ref: references/profiles.md §4
     when: "向 Zephyr、Linux 主线或厂商 BSP/SDK 上游提交代码时"
@@ -492,7 +492,7 @@ rules:
       gap: "COMPILER_FLAGS.md 只启用 -Wswitch-default 告警，没有全局 -Werror，默认配置下违规不会使构建失败；需在构建中加 -Werror=switch-default，或在 review 中检查告警输出"
 
   - id: C-013
-    title: "有意的 switch 贯穿必须用平台方式标注：BARR-C 注释、Zephyr __fallthrough、Linux fallthrough;"
+    title: "有意的 switch 贯穿必须用平台方式标注：BARR-C 注释、Zephyr __fallthrough;、Linux fallthrough;"
     level: mandatory
     profiles: [all]
     lang: [c]
@@ -724,7 +724,7 @@ rules:
     profiles: [mcu-baremetal, mcu-rtos, esp-idf]
     lang: [c, cpp]
     source: [rovinax]
-    ref: [references/rtos/mcu-isr-rtos.md §1, references/verification/cpp-testing.md §7]
+    ref: [references/rtos/mcu-isr-rtos.md §1, references/verification/cpp-testing.md §6]
     verify:
       method: measure
 
@@ -1512,9 +1512,9 @@ rules:
       method: review
 
   - id: DBG-001
-    title: "调试器的 halt、reset、flash 与 option bytes 操作属于硬件动作：halt 正在控制执行器的目标同样需要授权"
+    title: "调试器的 halt、reset、flash、option bytes 及开发机加载未审查内核模块属于硬件/系统动作：halt 正在控制执行器的目标同样需要授权"
     level: mandatory
-    profiles: [mcu-baremetal, mcu-rtos, zephyr, esp-idf]
+    profiles: [mcu-baremetal, mcu-rtos, zephyr, esp-idf, linux-kernel, linux-userspace]
     lang: [c, cpp]
     source: [skill]
     ref: [references/verification/debugging.md §1, SKILL.md §0]

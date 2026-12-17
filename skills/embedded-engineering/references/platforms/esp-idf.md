@@ -82,7 +82,7 @@ IDF 默认的 FreeRTOS 基于 Vanilla v10.5.1 并加入 SMP 支持（实验性�
 
 - **单元测试**：组件测试用 IDF 集成的 Unity，放在 `test_apps/` 中构建为测试应用；纯逻辑部分可在 host 上测试（IDF 的 `linux` 目标——属 preview，仅适合不依赖硬件的逻辑，或把不依赖 IDF 的代码交给 Ceedling / CppUTest）。测试 oracle 来自接口与需求（`GEN-006`、`TEST-002`）。
 - **目标测试**：`pytest-embedded` 驱动测试应用在开发板上运行；没有开发板时记 `NOT_RUN`。QEMU 可用于部分目标（以官方 QEMU 指南支持列表为准），仿真通过不等于硬件通过（`GEN-003`）。
-- **构建门禁**：`idf.py set-target <target>` 后 `idf.py build`（v6 默认告警即错误）；`idf.py size` / `size-components` 报告 Flash、IRAM、DRAM 变化（`TEST-004`）。两种架构都要编译：至少构建一个 Xtensa 目标（如 `esp32`）和一个 RISC-V 目标（如 `esp32s31`，注意其 preview 状态）。
+- **构建门禁**：`idf.py set-target <target>` 后 `idf.py build`（v6 默认告警即错误；preview 目标如 `esp32s31` 需加 `--preview`：`idf.py --preview set-target esp32s31`）；`idf.py size` / `size-components` 报告 Flash、IRAM、DRAM 变化（`TEST-004`）。两种架构都要编译：至少构建一个 Xtensa 目标（如 `esp32`）和一个 RISC-V 目标（如 `esp32s31`，注意其 preview 状态）。
 - **格式**：`pre-commit run astyle_py --files <files>`（项目已配置时）。
 - 烧录与监视（`idf.py flash monitor`）是硬件动作，需要授权（`GEN-001`、`DBG-001`）。
 
